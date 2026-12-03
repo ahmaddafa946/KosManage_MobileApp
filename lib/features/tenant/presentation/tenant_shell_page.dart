@@ -8,6 +8,7 @@ import '../../../data/repositories/tenant_repository.dart';
 import '../../../domain/models/owner_management.dart';
 import '../../../domain/models/user_profile.dart';
 import '../../../domain/services/owner_display.dart';
+import '../../home/presentation/home_gate_page.dart';
 import '../../settings/presentation/settings_page.dart';
 import '../../shared/presentation/app_ui.dart';
 import '../application/tenant_payment_providers.dart';
@@ -20,17 +21,20 @@ final tenantRepositoryProvider = Provider<TenantRepository>((ref) {
 
 final currentTenantProvider =
     FutureProvider.autoDispose<MyTenant?>((ref) async {
+  final profileAsync = ref.watch(currentProfileProvider);
+  final profile = profileAsync.value;
   final user = Supabase.instance.client.auth.currentUser;
-  if (user == null) return null;
+  final userId = profile?.id ?? user?.id;
+  if (userId == null || userId.isEmpty) return null;
   try {
     // ponytail: identity via tenants.profile_id; email only as fallback.
-    return await ref.read(tenantRepositoryProvider).getMyTenant(user.id);
+    return await ref.watch(tenantRepositoryProvider).getMyTenant(userId);
   } catch (_) {
-    final email = user.email;
+    final email = profile?.email ?? user?.email;
     if (email == null || email.isEmpty) return null;
     try {
       return await ref
-          .read(tenantRepositoryProvider)
+          .watch(tenantRepositoryProvider)
           .getMyTenantByEmail(email);
     } catch (_) {
       return null;
@@ -49,6 +53,14 @@ class TenantShellPage extends StatefulWidget {
 
 class TenantShellPageState extends State<TenantShellPage> {
   int _index = 0;
+
+  @override
+  void didUpdateWidget(covariant TenantShellPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.profile.id != widget.profile.id) {
+      _index = 0;
+    }
+  }
 
   static const _items = [
     (

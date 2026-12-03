@@ -3,15 +3,23 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../home/presentation/home_gate_page.dart';
 import 'owner_dashboard_provider.dart';
 import 'owner_data_refresh_policy.dart';
 import 'owner_module_providers.dart';
 
 /// Refreshes owner screens only after new rows arrive in watched tables.
 ///
-/// There is no timer or app-resume refresh. A short debounce coalesces a batch
-/// of related INSERT events into one workspace refresh.
+/// Scoped to the active authenticated owner profile so switching accounts
+/// automatically tears down the old Realtime channel and creates a fresh
+/// subscription for the new account.
 final ownerDataRefreshProvider = StreamProvider.autoDispose<int>((ref) {
+  final profileAsync = ref.watch(currentProfileProvider);
+  final activeUserId = profileAsync.value?.id;
+  if (activeUserId == null || activeUserId.isEmpty) {
+    return Stream<int>.value(0);
+  }
+
   final client = Supabase.instance.client;
   final controller = StreamController<int>();
   final pendingTables = <String>{};
@@ -27,8 +35,10 @@ final ownerDataRefreshProvider = StreamProvider.autoDispose<int>((ref) {
 
     // A new property may change which property is considered primary.
     if (changedTables.contains('properties')) {
+      ref.invalidate(ownerPropertyByOwnerIdProvider(activeUserId));
       ref.invalidate(ownerPropertyProvider);
     }
+    ref.invalidate(ownerDashboardByOwnerIdProvider(activeUserId));
     ref.invalidate(ownerDashboardProvider);
     ref.invalidate(ownerPendingCashTransactionsProvider);
     controller.add(++revision);
@@ -44,7 +54,7 @@ final ownerDataRefreshProvider = StreamProvider.autoDispose<int>((ref) {
     );
   }
 
-  var channel = client.channel('kosmanage-owner-insert-refresh');
+  var channel = client.channel('kosmanage-owner-insert-refresh-$activeUserId');
   for (final table in ownerRefreshTables) {
     if (!shouldRefreshOwnerData(
       table: table,

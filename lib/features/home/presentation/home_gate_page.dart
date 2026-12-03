@@ -111,9 +111,14 @@ class HomeGatePage extends ConsumerWidget {
       data: (userProfile) {
         switch (userProfile.role) {
           case AppRole.owner:
-            return OwnerShellPage(profile: userProfile);
+            return OwnerShellPage(
+              key: ValueKey('owner-shell-${userProfile.id}'),
+              profile: userProfile,
+            );
           case AppRole.tenant:
-            return const _OwnerOnlyAccountNotice();
+            return _OwnerOnlyAccountNotice(
+              key: ValueKey('tenant-notice-${userProfile.id}'),
+            );
         }
       },
     );
@@ -122,7 +127,7 @@ class HomeGatePage extends ConsumerWidget {
 
 
 class _OwnerOnlyAccountNotice extends ConsumerWidget {
-  const _OwnerOnlyAccountNotice();
+  const _OwnerOnlyAccountNotice({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

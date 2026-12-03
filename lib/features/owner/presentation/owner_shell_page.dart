@@ -59,18 +59,30 @@ class _OwnerShellPageState extends State<OwnerShellPage> {
     }
   }
 
+  @override
+  void didUpdateWidget(covariant OwnerShellPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.profile.id != widget.profile.id) {
+      _index = 0;
+    }
+  }
+
   Widget _buildPage() {
+    final ownerKey = widget.profile.id;
     switch (_index) {
       case 1:
-        return const RoomsPage();
+        return RoomsPage(key: ValueKey('rooms-$ownerKey'));
       case 2:
-        return const TenantsPage();
+        return TenantsPage(key: ValueKey('tenants-$ownerKey'));
       case 3:
-        return const PaymentsPage();
+        return PaymentsPage(key: ValueKey('payments-$ownerKey'));
       case 4:
-        return const ReportsPage();
+        return ReportsPage(key: ValueKey('reports-$ownerKey'));
       default:
-        return OwnerDashboardPage(onNavigateTab: _onNavigate);
+        return OwnerDashboardPage(
+          key: ValueKey('dashboard-$ownerKey'),
+          onNavigateTab: _onNavigate,
+        );
     }
   }
 

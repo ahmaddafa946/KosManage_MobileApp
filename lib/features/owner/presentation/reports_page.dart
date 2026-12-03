@@ -186,6 +186,13 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
   @override
   Widget build(BuildContext context) {
     ref.watch(ownerDataRefreshProvider);
+    ref.listen(ownerPropertyProvider, (previous, next) {
+      final prevId = previous?.value?.id;
+      final nextId = next.value?.id;
+      if (nextId != null && nextId != prevId) {
+        _refresh();
+      }
+    });
     ref.listen(ownerDataRefreshProvider, (previous, next) {
       final previousRevision = previous?.value;
       final nextRevision = next.value;

@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../home/presentation/home_gate_page.dart';
+import '../../owner/application/owner_dashboard_provider.dart';
+import '../../owner/application/owner_data_refresh_provider.dart';
+import '../../owner/application/owner_module_providers.dart';
 import '../application/auth_controller.dart';
 import 'login_role.dart';
 
@@ -39,8 +42,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             password: _passwordController.text,
           );
 
-      // Always resolve the profile for the newly authenticated session.
-      ref.invalidate(currentProfileProvider);
+      // Always resolve the profile for the newly authenticated session
+      // and clear any previous account's cached owner workspace state.
+      ref
+        ..invalidate(currentProfileProvider)
+        ..invalidate(ownerPropertyProvider)
+        ..invalidate(ownerDashboardProvider)
+        ..invalidate(ownerPendingCashTransactionsProvider)
+        ..invalidate(ownerDataRefreshProvider);
       final freshProfile = await ref.read(currentProfileProvider.future);
       final roleMessage = ownerOnlyLoginMessage(
         actualRole: freshProfile.role.name,

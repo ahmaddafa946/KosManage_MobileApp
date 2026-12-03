@@ -24,7 +24,13 @@ class _CashConfirmationPageState extends ConsumerState<CashConfirmationPage> {
       ref.invalidate(ownerPendingCashTransactionsProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(status == 'success' ? 'Pembayaran diterima.' : 'Pembayaran ditolak.')),
+          SnackBar(
+            content: Text(
+              status == 'paid' || status == 'success'
+                  ? 'Pembayaran diterima.'
+                  : 'Pembayaran ditolak.',
+            ),
+          ),
         );
       }
     } catch (e) {
@@ -86,14 +92,14 @@ class _CashConfirmationPageState extends ConsumerState<CashConfirmationPage> {
                           Expanded(
                             child: OutlinedButton(
                               style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
-                              onPressed: _isLoading ? null : () => _confirmPayment(tx, 'failed'),
+                              onPressed: _isLoading ? null : () => _confirmPayment(tx, 'rejected'),
                               child: const Text('Tolak'),
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: FilledButton(
-                              onPressed: _isLoading ? null : () => _confirmPayment(tx, 'success'),
+                              onPressed: _isLoading ? null : () => _confirmPayment(tx, 'paid'),
                               child: const Text('Terima Uang'),
                             ),
                           ),

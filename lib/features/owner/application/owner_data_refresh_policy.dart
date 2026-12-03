@@ -8,6 +8,8 @@ const ownerRefreshTables = <String>[
   'payments',
   'payment_transactions',
   'maintenance_reports',
+  'whatsapp_consents',
+  'billing_notifications',
 ];
 
 /// Owner workspace refresh is deliberately insert-only.
