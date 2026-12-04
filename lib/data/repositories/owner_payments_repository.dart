@@ -58,7 +58,7 @@ class SupabaseOwnerPaymentsRepository implements OwnerPaymentsRepository {
     var request = _client
         .from('payments')
         .select(
-          '*, tenant:tenants!payments_tenant_id_fkey(id,name), '
+          '*, tenant:tenants!payments_tenant_id_fkey(id,name,phone), '
           'room:rooms!payments_room_id_fkey(id,room_number)',
         )
         .eq('property_id', propertyId);
@@ -85,7 +85,7 @@ class SupabaseOwnerPaymentsRepository implements OwnerPaymentsRepository {
     final row = await _client
         .from('payments')
         .select(
-          '*, tenant:tenants!payments_tenant_id_fkey(id,name), '
+          '*, tenant:tenants!payments_tenant_id_fkey(id,name,phone), '
           'room:rooms!payments_room_id_fkey(id,room_number)',
         )
         .eq('id', paymentId)
@@ -164,9 +164,9 @@ class SupabaseOwnerPaymentsRepository implements OwnerPaymentsRepository {
   Future<List<PaymentTransaction>> getPendingCashTransactions(String propertyId) async {
     final rows = await _client
         .from('payment_transactions')
-        .select('*, tenant:tenants!payment_transactions_tenant_id_fkey(property_id)')
+        .select('*, tenant:tenants!payment_transactions_tenant_id_fkey!inner(property_id)')
         .eq('payment_method', 'cash')
-        .eq('status', 'pending')
+        .eq('status', 'waiting_confirmation')
         .eq('tenant.property_id', propertyId)
         .order('created_at', ascending: false);
 
@@ -178,11 +178,20 @@ class SupabaseOwnerPaymentsRepository implements OwnerPaymentsRepository {
 
   @override
   Future<void> confirmCashPayment(String transactionId, String status) async {
+    final normalizedStatus = switch (status) {
+      'success' || 'paid' => 'paid',
+      'failed' || 'rejected' => 'rejected',
+      _ => throw ArgumentError.value(
+        status,
+        'status',
+        'Status konfirmasi kas harus "paid" atau "rejected".',
+      ),
+    };
     await _client.functions.invoke(
       'cash-payment-confirm',
       body: {
         'transaction_id': transactionId,
-        'status': status,
+        'status': normalizedStatus,
       },
     );
   }

@@ -14,3 +14,12 @@ verify_jwt = true
 
 [functions.payment-status]
 verify_jwt = true
+
+[functions.whatsapp-billing]
+verify_jwt = true
+
+[functions.consent]
+verify_jwt = true
+
+[functions.webhook]
+verify_jwt = false

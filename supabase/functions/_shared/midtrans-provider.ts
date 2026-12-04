@@ -10,6 +10,27 @@ import type {
   TransactionStatusResult,
   PaymentGatewayProvider,
 } from "./payment-provider.ts";
+import {
+  constantTimeEqual,
+  isValidSha512Hex,
+  parseDecimalToMinorUnits,
+} from "./security-utils.ts";
+
+export class MidtransConfigurationError extends Error {
+  readonly code = "GATEWAY_CONFIG_ERROR";
+  readonly httpStatus = 503;
+
+  constructor(message = "Payment gateway configuration is missing.") {
+    super(message);
+    this.name = "MidtransConfigurationError";
+  }
+}
+
+export interface MidtransProviderOptions {
+  serverKey?: string;
+  signatureSecretKey?: string;
+  isProduction?: boolean;
+}
 
 export interface MidtransAction {
   name?: string;
@@ -181,20 +202,55 @@ export function parseMidtransChargeResponse(
 export class MidtransPaymentProvider implements PaymentGatewayProvider {
   readonly name = "midtrans";
 
-  private readonly serverKey: string;
+  private readonly serverKey: string | undefined;
+  private readonly signatureSecretKey: string | undefined;
   private readonly baseUrl: string;
-  private readonly authHeader: string;
 
-  constructor() {
-    this.serverKey = Deno.env.get("MIDTRANS_SERVER_KEY") ?? "";
-    const isProduction = Deno.env.get("MIDTRANS_IS_PRODUCTION") === "true";
+  constructor(options: MidtransProviderOptions = {}) {
+    const rawKey = options.serverKey !== undefined
+      ? options.serverKey
+      : Deno.env.get("MIDTRANS_SERVER_KEY");
+    const trimmedKey = typeof rawKey === "string" ? rawKey.trim() : "";
+    this.serverKey = trimmedKey.length > 0 ? trimmedKey : undefined;
+
+    const rawSigKey = options.signatureSecretKey !== undefined
+      ? options.signatureSecretKey
+      : Deno.env.get("MIDTRANS_SIGNATURE_SECRET_KEY");
+    const trimmedSigKey = typeof rawSigKey === "string" ? rawSigKey.trim() : "";
+    this.signatureSecretKey = trimmedSigKey.length > 0 ? trimmedSigKey : undefined;
+
+    const isProduction = options.isProduction !== undefined
+      ? options.isProduction
+      : Deno.env.get("MIDTRANS_IS_PRODUCTION") === "true";
     this.baseUrl = isProduction
       ? "https://api.midtrans.com/v2"
       : "https://api.sandbox.midtrans.com/v2";
+  }
 
-    // Midtrans uses HTTP Basic Auth: base64(serverKey + ":")
-    const credentials = btoa(`${this.serverKey}:`);
-    this.authHeader = `Basic ${credentials}`;
+  private requireServerKey(): string {
+    if (!this.serverKey) {
+      throw new MidtransConfigurationError(
+        "MIDTRANS_SERVER_KEY is not configured.",
+      );
+    }
+    return this.serverKey;
+  }
+
+  private requireSignatureSecretKey(): string {
+    // Do NOT fall back to MIDTRANS_SERVER_KEY; Midtrans notification signature
+    // verification requires MIDTRANS_SIGNATURE_SECRET_KEY explicitly.
+    if (!this.signatureSecretKey) {
+      throw new MidtransConfigurationError(
+        "MIDTRANS_SIGNATURE_SECRET_KEY is not configured.",
+      );
+    }
+    return this.signatureSecretKey;
+  }
+
+  private getAuthHeader(): string {
+    const key = this.requireServerKey();
+    const credentials = btoa(`${key}:`);
+    return `Basic ${credentials}`;
   }
 
   async createQrPayment(params: CreatePaymentParams): Promise<QrPaymentResult> {
@@ -303,22 +359,63 @@ export class MidtransPaymentProvider implements PaymentGatewayProvider {
   async verifyWebhook(
     rawBody: Record<string, unknown>,
   ): Promise<WebhookVerificationResult> {
-    const orderId = String(rawBody.order_id ?? "");
-    const statusCode = String(rawBody.status_code ?? "");
-    const grossAmount = String(rawBody.gross_amount ?? "");
-    const signatureKey = String(rawBody.signature_key ?? "");
-    const transactionId = String(rawBody.transaction_id ?? "");
-    const paymentType = String(rawBody.payment_type ?? "");
+    // Fail-closed: Signature Secret Key MUST be configured before verifying any webhook.
+    const signatureSecretKey = this.requireSignatureSecretKey();
 
-    let transactionStatus = String(rawBody.transaction_status ?? "");
+    const orderId = typeof rawBody.order_id === "string"
+      ? rawBody.order_id.trim()
+      : "";
+    const statusCode = typeof rawBody.status_code === "string"
+      ? rawBody.status_code.trim()
+      : "";
+    const rawGrossAmount = typeof rawBody.gross_amount === "string"
+      ? rawBody.gross_amount.trim()
+      : "";
+    const signatureKey = typeof rawBody.signature_key === "string"
+      ? rawBody.signature_key.trim()
+      : "";
+    const transactionId = typeof rawBody.transaction_id === "string"
+      ? rawBody.transaction_id.trim()
+      : "";
+    const paymentType = typeof rawBody.payment_type === "string"
+      ? rawBody.payment_type.trim()
+      : "";
+
+    let transactionStatus = typeof rawBody.transaction_status === "string"
+      ? rawBody.transaction_status.trim()
+      : "";
     // Normalize: capture with fraud_status=accept -> settlement
     if (transactionStatus === "capture") {
       const fraudStatus = String(rawBody.fraud_status ?? "");
       transactionStatus = fraudStatus === "accept" ? "settlement" : "deny";
     }
 
-    // Compute SHA-512 signature
-    const rawString = `${orderId}${statusCode}${grossAmount}${this.serverKey}`;
+    const parsedMinor = parseDecimalToMinorUnits(rawGrossAmount);
+    const parsedFloat = parsedMinor !== null ? Number(parsedMinor) / 100 : 0;
+
+    // Require all canonical Midtrans signature fields and valid SHA-512 hex format
+    if (
+      !orderId ||
+      !statusCode ||
+      !rawGrossAmount ||
+      !transactionStatus ||
+      !isValidSha512Hex(signatureKey)
+    ) {
+      return {
+        isValid: false,
+        orderId,
+        transactionId,
+        transactionStatus,
+        grossAmount: parsedFloat,
+        rawGrossAmount,
+        statusCode,
+        paymentType,
+        rawBody,
+      };
+    }
+
+    // Compute SHA-512 signature: SHA512(order_id + status_code + gross_amount + signature_secret_key)
+    const rawString = `${orderId}${statusCode}${rawGrossAmount}${signatureSecretKey}`;
     const encoder = new TextEncoder();
     const data = encoder.encode(rawString);
     const hashBuffer = await crypto.subtle.digest("SHA-512", data);
@@ -327,14 +424,18 @@ export class MidtransPaymentProvider implements PaymentGatewayProvider {
       .map((b) => b.toString(16).padStart(2, "0"))
       .join("");
 
-    const isValid = calculatedSignature === signatureKey;
+    const isValid = constantTimeEqual(
+      calculatedSignature,
+      signatureKey.toLowerCase(),
+    );
 
     return {
       isValid,
       orderId,
       transactionId,
       transactionStatus,
-      grossAmount: parseFloat(grossAmount) || 0,
+      grossAmount: parsedFloat,
+      rawGrossAmount,
       statusCode,
       paymentType,
       rawBody,
@@ -347,18 +448,28 @@ export class MidtransPaymentProvider implements PaymentGatewayProvider {
     const res = await fetch(`${this.baseUrl}/${orderId}/status`, {
       method: "GET",
       headers: {
-        Authorization: this.authHeader,
+        Authorization: this.getAuthHeader(),
         Accept: "application/json",
       },
     });
     const data = await res.json();
+    const rawGrossAmount = typeof data.gross_amount === "string"
+      ? data.gross_amount.trim()
+      : "";
 
     return {
-      orderId: data.order_id ?? orderId,
-      transactionId: data.transaction_id ?? "",
-      transactionStatus: data.transaction_status ?? "unknown",
-      grossAmount: parseFloat(data.gross_amount) || 0,
-      paymentType: data.payment_type ?? "",
+      orderId: typeof data.order_id === "string" ? data.order_id.trim() : "",
+      transactionId: typeof data.transaction_id === "string"
+        ? data.transaction_id.trim()
+        : "",
+      transactionStatus: typeof data.transaction_status === "string"
+        ? data.transaction_status.trim()
+        : "unknown",
+      grossAmount: parseFloat(rawGrossAmount) || 0,
+      rawGrossAmount,
+      paymentType: typeof data.payment_type === "string"
+        ? data.payment_type
+        : "",
       settlementTime: data.settlement_time,
     };
   }
@@ -368,7 +479,7 @@ export class MidtransPaymentProvider implements PaymentGatewayProvider {
       const res = await fetch(`${this.baseUrl}/${orderId}/cancel`, {
         method: "POST",
         headers: {
-          Authorization: this.authHeader,
+          Authorization: this.getAuthHeader(),
           Accept: "application/json",
         },
       });
@@ -385,7 +496,7 @@ export class MidtransPaymentProvider implements PaymentGatewayProvider {
     const res = await fetch(`${this.baseUrl}/charge`, {
       method: "POST",
       headers: {
-        Authorization: this.authHeader,
+        Authorization: this.getAuthHeader(),
         "Content-Type": "application/json",
         Accept: "application/json",
       },
