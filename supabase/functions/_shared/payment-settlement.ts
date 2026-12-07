@@ -4,6 +4,9 @@ import {
   formatMinorUnitsToDecimal,
   parseDecimalToMinorUnits,
 } from "./security-utils.ts";
+import { createTelegramTransport, getTelegramConfig } from "./telegram-client.ts";
+import { dispatchTelegramNotification } from "./telegram-service.ts";
+import { SupabaseTelegramStore } from "./telegram-supabase-store.ts";
 
 export type SettlementStatus =
   | "created"
@@ -179,9 +182,23 @@ export async function processPaymentSettlement(
   if (status === "success" && result.applied && !result.alreadyPaid) {
     const { data: tenantData } = await admin
       .from("tenants")
-      .select("profile_id")
+      .select("profile_id, name, room:rooms!tenants_room_id_fkey(room_number)")
       .eq("id", result.tenantId)
       .single();
+
+    const tenantName = (tenantData as Record<string, unknown> | null)?.name as string | undefined;
+    const roomObj = (tenantData as Record<string, unknown> | null)?.room as
+      | { room_number?: string }
+      | Array<{ room_number?: string }>
+      | null
+      | undefined;
+    const roomNumber = Array.isArray(roomObj)
+      ? roomObj[0]?.room_number
+      : roomObj?.room_number;
+
+    const tgConfig = getTelegramConfig();
+    const tgTransport = createTelegramTransport(tgConfig);
+    const tgStore = tgTransport.isConfigured ? new SupabaseTelegramStore(admin) : null;
 
     if (tenantData?.profile_id) {
       await admin.from("notifications").insert({
@@ -195,6 +212,23 @@ export async function processPaymentSettlement(
           amount: result.amountDue,
         },
       });
+
+      if (tgStore) {
+        try {
+          await dispatchTelegramNotification(tgStore, tgTransport, {
+            userId: String(tenantData.profile_id),
+            eventType: "tenant_payment_success",
+            dedupeKey: `payment_success:tenant:${cleanOrderId}`,
+            data: {
+              billing_period: result.billingPeriod ?? "-",
+              room_number: roomNumber ?? "-",
+              amount: result.amountDue ?? tx.gross_amount,
+            },
+          });
+        } catch {
+          // Best-effort: never fail settlement on external Telegram errors.
+        }
+      }
     }
 
     if (result.propertyId) {
@@ -216,6 +250,24 @@ export async function processPaymentSettlement(
             amount: result.amountDue,
           },
         });
+
+        if (tgStore) {
+          try {
+            await dispatchTelegramNotification(tgStore, tgTransport, {
+              userId: String(prop.owner_id),
+              eventType: "payment_success",
+              dedupeKey: `payment_success:owner:${cleanOrderId}`,
+              data: {
+                tenant_name: tenantName ?? "Penghuni",
+                room_number: roomNumber ?? "-",
+                amount: result.amountDue ?? tx.gross_amount,
+                status: "Berhasil",
+              },
+            });
+          } catch {
+            // Best-effort: never fail settlement on external Telegram errors.
+          }
+        }
       }
     }
   } else if (
@@ -240,6 +292,29 @@ export async function processPaymentSettlement(
         type: status === "failed" ? "payment_failed" : "payment_expired",
         data: { payment_id: result.paymentId },
       });
+
+      const tgConfig = getTelegramConfig();
+      const tgTransport = createTelegramTransport(tgConfig);
+      if (tgTransport.isConfigured) {
+        try {
+          await dispatchTelegramNotification(
+            new SupabaseTelegramStore(admin),
+            tgTransport,
+            {
+              userId: String(tenantData.profile_id),
+              eventType: "tenant_payment_status_changed",
+              dedupeKey: `payment_status:${status}:tenant:${cleanOrderId}`,
+              data: {
+                billing_period: result.billingPeriod ?? "-",
+                room_number: "-",
+                status: status === "failed" ? "Gagal" : "Kedaluwarsa",
+              },
+            },
+          );
+        } catch {
+          // Best-effort
+        }
+      }
     }
   }
 

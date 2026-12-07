@@ -6,10 +6,9 @@ import '../../../data/repositories/owner_property_repository.dart';
 import '../../../data/repositories/owner_reports_repository.dart';
 import '../../../data/repositories/owner_rooms_repository.dart';
 import '../../../data/repositories/owner_tenants_repository.dart';
-import '../../../data/repositories/whatsapp_billing_repository.dart';
+import '../../../data/repositories/telegram_repository.dart';
 import '../../../domain/models/owner_management.dart';
 import '../../../domain/models/payment_transaction.dart';
-import '../../../domain/models/whatsapp_billing.dart';
 import '../../home/presentation/home_gate_page.dart';
 
 final ownerPropertyRepositoryProvider = Provider<OwnerPropertyRepository>((
@@ -36,10 +35,8 @@ final ownerReportsRepositoryProvider = Provider<OwnerReportsRepository>((ref) {
   return SupabaseOwnerReportsRepository(Supabase.instance.client);
 });
 
-final whatsappBillingRepositoryProvider = Provider<WhatsAppBillingRepository>((
-  ref,
-) {
-  return SupabaseWhatsAppBillingRepository(Supabase.instance.client);
+final telegramRepositoryProvider = Provider<TelegramRepository>((ref) {
+  return SupabaseTelegramRepository(Supabase.instance.client);
 });
 
 final ownerPropertyByOwnerIdProvider =
@@ -67,13 +64,4 @@ final ownerPendingCashTransactionsProvider =
       final property = await ref.watch(ownerPropertyProvider.future);
       final repo = ref.watch(ownerPaymentsRepositoryProvider);
       return repo.getPendingCashTransactions(property.id);
-    });
-
-final whatsappConfigStatusProvider =
-    FutureProvider.autoDispose<WhatsAppConfigInfo>((ref) async {
-      // Tie config status lifecycle to the authenticated profile as well
-      await ref.watch(currentProfileProvider.future);
-      return ref
-          .watch(whatsappBillingRepositoryProvider)
-          .getWhatsAppConfigStatus();
     });

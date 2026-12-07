@@ -142,8 +142,6 @@ class OwnerPayment {
     this.billingApprovalStatus = 'not_required',
     this.approvedAt,
     this.approvedBy,
-    this.whatsappDeliveryStatus = 'not_sent',
-    this.whatsappLastSentAt,
     this.invoiceNumber,
     this.periodStart,
     this.periodEnd,
@@ -171,8 +169,6 @@ class OwnerPayment {
   final String billingApprovalStatus;
   final String? approvedAt;
   final String? approvedBy;
-  final String whatsappDeliveryStatus;
-  final String? whatsappLastSentAt;
   final String? invoiceNumber;
   final String? periodStart;
   final String? periodEnd;
@@ -213,9 +209,6 @@ class OwnerPayment {
           json['billing_approval_status'] as String? ?? 'not_required',
       approvedAt: json['approved_at'] as String?,
       approvedBy: json['approved_by'] as String?,
-      whatsappDeliveryStatus:
-          json['whatsapp_delivery_status'] as String? ?? 'not_sent',
-      whatsappLastSentAt: json['whatsapp_last_sent_at'] as String?,
       invoiceNumber: json['invoice_number'] as String?,
       periodStart: json['period_start'] as String?,
       periodEnd: json['period_end'] as String?,

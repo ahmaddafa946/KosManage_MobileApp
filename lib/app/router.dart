@@ -9,9 +9,8 @@ import '../core/auth/role_guard.dart';
 import '../features/auth/presentation/login_page.dart';
 import '../features/auth/presentation/registration_page.dart';
 import '../features/home/presentation/home_gate_page.dart';
-import '../features/owner/presentation/whatsapp_billing_page.dart';
-import '../features/owner/presentation/whatsapp_config_page.dart';
 import '../features/settings/presentation/settings_page.dart';
+import '../features/settings/presentation/telegram_notifications_page.dart';
 
 class GoRouterRefreshStream extends ChangeNotifier {
   GoRouterRefreshStream(Stream<dynamic> stream) {
@@ -51,28 +50,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const SettingsPage(),
       ),
       GoRoute(
-        path: '/owner/whatsapp-billing',
+        path: '/owner/telegram-notifications',
         redirect: (context, state) {
           final profile = ref.read(currentProfileProvider).value;
           if (profile == null) return '/home';
           return RoleGuard.resolveRedirect(
             role: profile.role,
-            requestedPath: '/owner/whatsapp-billing',
+            requestedPath: '/owner/telegram-notifications',
           );
         },
-        builder: (context, state) => const WhatsAppBillingPage(),
-      ),
-      GoRoute(
-        path: '/owner/whatsapp-config',
-        redirect: (context, state) {
-          final profile = ref.read(currentProfileProvider).value;
-          if (profile == null) return '/home';
-          return RoleGuard.resolveRedirect(
-            role: profile.role,
-            requestedPath: '/owner/whatsapp-config',
-          );
-        },
-        builder: (context, state) => const WhatsAppConfigPage(),
+        builder: (context, state) => const TelegramNotificationsPage(),
       ),
       // Explicit owner prefixes: blocked at route level, not just hidden UI.
       GoRoute(

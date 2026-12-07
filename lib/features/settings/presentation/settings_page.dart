@@ -50,7 +50,6 @@ class SettingsPage extends ConsumerWidget {
           ..invalidate(ownerDashboardProvider)
           ..invalidate(ownerPendingCashTransactionsProvider)
           ..invalidate(ownerDataRefreshProvider)
-          ..invalidate(whatsappConfigStatusProvider)
           ..invalidate(notificationsProvider)
           ..invalidate(unreadNotificationCountProvider)
           ..invalidate(currentTenantProvider);
@@ -249,19 +248,19 @@ class SettingsPage extends ConsumerWidget {
           Card(
             child: ListTile(
               leading: Icon(
-                Icons.chat_bubble_outline_rounded,
+                Icons.send_rounded,
                 color: colorScheme.primary,
               ),
               title: const Text(
-                'Konfigurasi WhatsApp Business',
+                'Pengaturan Notifikasi Telegram',
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
               ),
               subtitle: const Text(
-                'Status Meta Cloud API, nomor bisnis, webhook, & template pesan.',
+                'Hubungkan bot Telegram, atur preferensi notifikasi, & kirim percobaan.',
                 style: TextStyle(fontSize: 12),
               ),
               trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => context.push('/owner/whatsapp-config'),
+              onTap: () => context.push('/owner/telegram-notifications'),
             ),
           ),
           const SizedBox(height: 8),

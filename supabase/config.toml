@@ -15,11 +15,17 @@ verify_jwt = true
 [functions.payment-status]
 verify_jwt = true
 
-[functions.whatsapp-billing]
+[functions.telegram-link]
 verify_jwt = true
 
-[functions.consent]
+[functions.telegram-unlink]
 verify_jwt = true
 
-[functions.webhook]
+[functions.telegram-test]
+verify_jwt = true
+
+[functions.telegram-notify]
+verify_jwt = true
+
+[functions.telegram-webhook]
 verify_jwt = false
