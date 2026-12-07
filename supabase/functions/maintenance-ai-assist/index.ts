@@ -1,12 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {
-  errorResponse,
-  jsonResponse,
-  corsPreflightResponse,
-  getAllowedOrigins,
-} from "../_shared/response-helper.ts";
-import { getAuthenticatedUser } from "../_shared/supabase-admin.ts";
-import {
   normalizeMaintenanceAiSuggestion,
   parseMaintenanceAiInput,
   sanitizeMaintenanceText,
@@ -14,49 +7,94 @@ import {
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MODEL = "openai/gpt-oss-20b";
+const LOCAL_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"];
+
+function allowedOrigins(): string[] {
+  const configured = Deno.env.get("ALLOWED_ORIGINS")?.trim();
+  return configured
+    ? configured.split(",").map((origin) => origin.trim()).filter(Boolean)
+    : LOCAL_ORIGINS;
+}
+
+function corsHeaders(req: Request): Record<string, string> {
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+  const origin = req.headers.get("Origin")?.trim() ?? "";
+  if (origin && allowedOrigins().includes(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+  }
+  return headers;
+}
+
+function jsonResponse(req: Request, data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders(req), "Content-Type": "application/json" },
+  });
+}
+
+function errorResponse(
+  req: Request,
+  message: string,
+  status = 400,
+  code = "BAD_REQUEST",
+): Response {
+  return jsonResponse(req, { error: message, code }, status);
+}
+
+function getAuthToken(req: Request): string | null {
+  const value = req.headers.get("Authorization") ?? "";
+  return value.startsWith("Bearer ") ? value.slice(7) : null;
+}
+
+async function authenticatedUser(req: Request): Promise<boolean> {
+  const token = getAuthToken(req);
+  const url = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!token || !url || !anonKey) return false;
+  const response = await fetch(`${url}/auth/v1/user`, {
+    headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
+  });
+  return response.ok;
+}
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return corsPreflightResponse(req);
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders(req) });
+  }
   if (req.method !== "POST") {
-    return errorResponse("Method not allowed.", 405, "METHOD_NOT_ALLOWED", req);
+    return errorResponse(req, "Method not allowed.", 405, "METHOD_NOT_ALLOWED");
   }
 
   const origin = req.headers.get("Origin")?.trim() ?? "";
-  if (origin && !getAllowedOrigins().includes(origin)) {
-    return errorResponse("Origin is not allowed.", 403, "ORIGIN_NOT_ALLOWED", req);
+  if (origin && !allowedOrigins().includes(origin)) {
+    return errorResponse(req, "Origin is not allowed.", 403, "ORIGIN_NOT_ALLOWED");
   }
 
   try {
-    const user = await getAuthenticatedUser(req);
-    if (!user) return errorResponse("Unauthorized.", 401, "UNAUTHORIZED", req);
+    const isAuthenticated = await authenticatedUser(req);
+    if (!isAuthenticated) return errorResponse(req, "Unauthorized.", 401, "UNAUTHORIZED");
 
     let body: unknown;
     try {
       body = await req.json();
     } catch {
-      return errorResponse("Invalid JSON body.", 400, "INVALID_INPUT", req);
+      return errorResponse(req, "Invalid JSON body.", 400, "INVALID_INPUT");
     }
 
     let input;
     try {
       input = parseMaintenanceAiInput(body);
     } catch {
-      return errorResponse(
-        "Judul, deskripsi, kategori, atau prioritas laporan tidak valid.",
-        400,
-        "INVALID_INPUT",
-        req,
-      );
+      return errorResponse(req, "Judul, deskripsi, kategori, atau prioritas laporan tidak valid.", 400, "INVALID_INPUT");
     }
 
     const apiKey = Deno.env.get("GROQ_API_KEY")?.trim();
     if (!apiKey) {
-      return errorResponse(
-        "Asisten AI belum dikonfigurasi pada lingkungan ini.",
-        503,
-        "AI_PROVIDER_NOT_CONFIGURED",
-        req,
-      );
+      return errorResponse(req, "Asisten AI belum dikonfigurasi pada lingkungan ini.", 503, "AI_PROVIDER_NOT_CONFIGURED");
     }
 
     const safeTitle = sanitizeMaintenanceText(input.title);
@@ -105,62 +143,35 @@ Deno.serve(async (req: Request) => {
     if (!providerResponse.ok) {
       const status = providerResponse.status;
       console.error("maintenance-ai-assist provider status:", status);
-      return errorResponse(
-        status === 429
-          ? "Layanan AI sedang mencapai batas penggunaan. Coba lagi beberapa saat."
-          : "Layanan AI sedang tidak tersedia.",
-        status === 429 ? 429 : 502,
-        status === 429 ? "AI_RATE_LIMITED" : "AI_PROVIDER_ERROR",
-        req,
-      );
+      return errorResponse(req, status === 429 ? "Layanan AI sedang mencapai batas penggunaan. Coba lagi beberapa saat." : "Layanan AI sedang tidak tersedia.", status === 429 ? 429 : 502, status === 429 ? "AI_RATE_LIMITED" : "AI_PROVIDER_ERROR");
     }
 
     const providerBody = await providerResponse.json();
     const content = providerBody?.choices?.[0]?.message?.content;
     if (typeof content !== "string") {
-      return errorResponse(
-        "Layanan AI memberikan respons yang tidak dapat dibaca.",
-        502,
-        "INVALID_AI_RESPONSE",
-        req,
-      );
+      return errorResponse(req, "Layanan AI memberikan respons yang tidak dapat dibaca.", 502, "INVALID_AI_RESPONSE");
     }
 
     let decoded: unknown;
     try {
       decoded = JSON.parse(content);
     } catch {
-      return errorResponse(
-        "Format saran AI tidak valid. Silakan coba lagi.",
-        502,
-        "INVALID_AI_RESPONSE",
-        req,
-      );
+      return errorResponse(req, "Format saran AI tidak valid. Silakan coba lagi.", 502, "INVALID_AI_RESPONSE");
     }
 
     let suggestion;
     try {
       suggestion = normalizeMaintenanceAiSuggestion(decoded);
     } catch {
-      return errorResponse(
-        "Format saran AI tidak sesuai aturan KosManage.",
-        502,
-        "INVALID_AI_RESPONSE",
-        req,
-      );
+      return errorResponse(req, "Format saran AI tidak sesuai aturan KosManage.", 502, "INVALID_AI_RESPONSE");
     }
 
-    return jsonResponse(suggestion, 200, req);
+    return jsonResponse(req, suggestion, 200);
   } catch (error) {
     console.error(
       "maintenance-ai-assist error:",
       error instanceof Error ? error.name : "unknown",
     );
-    return errorResponse(
-      "Gagal memproses saran AI. Coba lagi.",
-      500,
-      "INTERNAL_ERROR",
-      req,
-    );
+    return errorResponse(req, "Gagal memproses saran AI. Coba lagi.", 500, "INTERNAL_ERROR");
   }
 });
