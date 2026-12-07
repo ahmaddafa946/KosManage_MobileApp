@@ -50,15 +50,36 @@ function getAuthToken(req: Request): string | null {
   return value.startsWith("Bearer ") ? value.slice(7) : null;
 }
 
-async function authenticatedUser(req: Request): Promise<boolean> {
+async function authorizedTenant(req: Request): Promise<boolean> {
   const token = getAuthToken(req);
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   if (!token || !url || !anonKey) return false;
-  const response = await fetch(`${url}/auth/v1/user`, {
-    headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
-  });
-  return response.ok;
+  const headers = { apikey: anonKey, Authorization: `Bearer ${token}` };
+
+  const authResponse = await fetch(`${url}/auth/v1/user`, { headers });
+  if (!authResponse.ok) return false;
+  const authUser = await authResponse.json();
+  const userId = typeof authUser?.id === "string" ? authUser.id : "";
+  if (!userId) return false;
+
+  // AI assistance is intended for a tenant submitting a maintenance report.
+  // These reads use the caller's JWT, so Supabase RLS remains in force.
+  const profileResponse = await fetch(
+    `${url}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=role`,
+    { headers },
+  );
+  if (!profileResponse.ok) return false;
+  const profiles = await profileResponse.json();
+  if (!Array.isArray(profiles) || profiles[0]?.role !== "tenant") return false;
+
+  const tenantResponse = await fetch(
+    `${url}/rest/v1/tenants?profile_id=eq.${encodeURIComponent(userId)}&select=id&limit=1`,
+    { headers },
+  );
+  if (!tenantResponse.ok) return false;
+  const tenants = await tenantResponse.json();
+  return Array.isArray(tenants) && tenants.length > 0;
 }
 
 Deno.serve(async (req: Request) => {
@@ -75,8 +96,10 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const isAuthenticated = await authenticatedUser(req);
-    if (!isAuthenticated) return errorResponse(req, "Unauthorized.", 401, "UNAUTHORIZED");
+    const isAuthorized = await authorizedTenant(req);
+    if (!isAuthorized) {
+      return errorResponse(req, "Akses hanya tersedia untuk akun penghuni yang terdaftar.", 403, "FORBIDDEN");
+    }
 
     let body: unknown;
     try {
@@ -110,7 +133,27 @@ Deno.serve(async (req: Request) => {
         model: MODEL,
         temperature: 0.2,
         max_tokens: 550,
-        response_format: { type: "json_object" },
+        reasoning_effort: "low",
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "maintenance_assistance",
+            strict: true,
+            schema: {
+              type: "object",
+              additionalProperties: false,
+              properties: {
+                suggested_title: { type: "string" },
+                improved_description: { type: "string" },
+                suggested_category: { type: "string", enum: ["AC", "electrical", "plumbing", "furniture", "internet", "other"] },
+                suggested_priority: { type: "string", enum: ["low", "medium", "high"] },
+                reason: { type: "string" },
+                safety_note: { type: "string" }
+              },
+              required: ["suggested_title", "improved_description", "suggested_category", "suggested_priority", "reason", "safety_note"]
+            }
+          }
+        },
         messages: [
           {
             role: "system",
