@@ -46,6 +46,7 @@ export interface WebhookVerificationResult {
   transactionId: string;
   transactionStatus: string;
   grossAmount: number;
+  rawGrossAmount: string;
   statusCode: string;
   paymentType: string;
   rawBody: Record<string, unknown>;
@@ -56,6 +57,7 @@ export interface TransactionStatusResult {
   transactionId: string;
   transactionStatus: string;
   grossAmount: number;
+  rawGrossAmount: string;
   paymentType: string;
   settlementTime?: string;
 }

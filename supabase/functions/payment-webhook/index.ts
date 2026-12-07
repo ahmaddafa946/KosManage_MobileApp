@@ -1,10 +1,26 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createAdminClient } from "../_shared/supabase-admin.ts";
-import { getPaymentGateway } from "../_shared/midtrans-provider.ts";
-import { jsonResponse, errorResponse, corsPreflightResponse } from "../_shared/response-helper.ts";
-import { processPaymentSettlement } from "../_shared/payment-settlement.ts";
+import {
+  getPaymentGateway,
+  MidtransConfigurationError,
+} from "../_shared/midtrans-provider.ts";
+import {
+  corsPreflightResponse,
+  errorResponse,
+  jsonResponse,
+} from "../_shared/response-helper.ts";
+import {
+  processPaymentSettlement,
+  SettlementValidationError,
+} from "../_shared/payment-settlement.ts";
 
-type SettlementStatus = "created" | "pending" | "success" | "failed" | "expired" | "cancelled";
+type SettlementStatus =
+  | "created"
+  | "pending"
+  | "success"
+  | "failed"
+  | "expired"
+  | "cancelled";
 
 function mapGatewayStatus(s: string): SettlementStatus {
   switch (s) {
@@ -26,26 +42,45 @@ function mapGatewayStatus(s: string): SettlementStatus {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return corsPreflightResponse();
+  if (req.method === "OPTIONS") return corsPreflightResponse(req);
 
   try {
-    const rawBody = await req.json();
+    const rawBody = await req.json().catch(() => null);
+    if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+      return errorResponse("Invalid JSON payload", 400, "INVALID_PAYLOAD", req);
+    }
+
     const gateway = getPaymentGateway();
-    const verification = await gateway.verifyWebhook(rawBody);
+    const verification = await gateway.verifyWebhook(
+      rawBody as Record<string, unknown>,
+    );
 
     if (!verification.isValid) {
-      console.error("Webhook signature verification FAILED for order:", verification.orderId);
-      return errorResponse("Invalid signature", 401, "INVALID_SIGNATURE");
+      console.error(
+        "Webhook signature verification FAILED for order:",
+        verification.orderId || "(missing)",
+      );
+      return errorResponse("Invalid signature", 401, "INVALID_SIGNATURE", req);
     }
 
     const admin = createAdminClient();
-    const { orderId, transactionId, transactionStatus } = verification;
+    const { orderId, transactionId, transactionStatus, rawGrossAmount } =
+      verification;
     const newStatus = mapGatewayStatus(transactionStatus);
 
-    // Reconcile first. We intentionally record the webhook event only after
-    // settlement succeeds. Otherwise a transient DB error could mark an event
-    // as processed and prevent Midtrans from retrying it.
-    await processPaymentSettlement(admin, orderId, transactionId || orderId, newStatus);
+    // Reconcile atomically via settle_payment_transaction RPC.
+    // For gateway success settlements, require exact decimal gross_amount match
+    // against payment_transactions.gross_amount before mutating payments/renewal.
+    await processPaymentSettlement(
+      admin,
+      orderId,
+      transactionId || orderId,
+      newStatus,
+      {
+        verifiedGrossAmount: rawGrossAmount,
+        requireAmountMatch: newStatus === "success",
+      },
+    );
 
     // Idempotency audit record. Concurrent duplicate webhooks are safe because
     // the unique constraint accepts only one event; settlement itself is
@@ -56,7 +91,7 @@ Deno.serve(async (req: Request) => {
         order_id: orderId,
         event_type: `payment.${transactionStatus}`,
         transaction_status: transactionStatus,
-        signature_key: String(rawBody.signature_key ?? ""),
+        signature_key: String((rawBody as Record<string, unknown>).signature_key ?? ""),
         raw_payload: rawBody,
       });
 
@@ -64,13 +99,27 @@ Deno.serve(async (req: Request) => {
       throw eventInsertError;
     }
 
-    return jsonResponse({ status: "ok" });
+    return jsonResponse({ status: "ok" }, 200, req);
   } catch (err) {
+    if (err instanceof MidtransConfigurationError) {
+      console.error("payment-webhook config error:", err.code);
+      return errorResponse(
+        "Payment gateway is not configured.",
+        503,
+        err.code,
+        req,
+      );
+    }
+    if (err instanceof SettlementValidationError) {
+      console.error("payment-webhook validation error:", err.code);
+      return errorResponse(err.message, err.httpStatus, err.code, req);
+    }
     console.error("payment-webhook error:", err);
     return errorResponse(
       err instanceof Error ? err.message : "Internal Server Error",
       500,
       "INTERNAL_ERROR",
+      req,
     );
   }
 });

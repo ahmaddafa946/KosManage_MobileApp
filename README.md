@@ -14,7 +14,7 @@ Repository ini sekarang memiliki:
 - Riverpod state management
 - GoRouter routing
 - Supabase Auth + profile/role routing
-- owner dan tenant navigation shell
+- owner-only navigation shell; tenant workspace is not exposed in mobile
 - konfigurasi Supabase via compile-time defines
 - unit + widget test foundation
 - GitHub Actions CI
@@ -25,8 +25,8 @@ Repository ini sekarang memiliki:
 Daftar berikut merangkum fitur yang sudah tersedia pada kode aplikasi saat ini. Kelengkapan alur tetap perlu divalidasi melalui pengujian di perangkat dan koneksi Supabase.
 
 ### Autentikasi dan tampilan umum
-- Login menggunakan email dan kata sandi melalui Supabase Auth.
-- Pengarahan halaman berdasarkan peran akun: pemilik kos (Owner) atau penghuni (Tenant).
+- Login dan registrasi email/kata sandi khusus pemilik kos melalui Supabase Auth.
+- Akun berperan tenant ditolak dari workspace mobile; tidak ada pilihan login tenant.
 - Pengelolaan sesi dan logout.
 - Navigasi mobile menggunakan bottom navigation.
 - Tema Material 3 dengan pilihan mode terang, gelap, atau mengikuti sistem.
@@ -37,12 +37,15 @@ Daftar berikut merangkum fitur yang sudah tersedia pada kode aplikasi saat ini. 
 - **Manajemen kamar:** melihat daftar kamar, mencari dan memfilter kamar, menambah/mengubah data kamar, serta menghapus kamar dengan pemeriksaan penghuni aktif.
 - **Manajemen penghuni:** melihat, mencari, memfilter, menambah, mengubah, menonaktifkan/checkout, dan menghapus data penghuni.
 - **Pembayaran:** melihat catatan pembayaran, mencari berdasarkan nama penghuni/kamar, memfilter periode/status/metode, serta menambah, mengubah, dan menghapus catatan pembayaran.
-- **Laporan operasional:** ringkasan kondisi operasional dan laporan maintenance.
+- **Laporan operasional:** ringkasan kondisi operasional dan laporan maintenance, termasuk rekomendasi klasifikasi kategori dengan Naive Bayes dan SVM.
 - **Laporan keuangan:** ringkasan tagihan, pembayaran, dan tunggakan sesuai data yang tersedia.
-- **Pemrosesan laporan maintenance:** memperbarui status melalui tahapan diajukan, diproses, selesai, dan ditutup.
+- **Pemrosesan laporan maintenance:** memperbarui status melalui tahapan diajukan, diproses, selesai, dan ditutup; pemilik dapat mengoreksi kategori laporan secara manual.
+- **Smart Maintenance Classification (prototype):** menampilkan rekomendasi kategori dari Naive Bayes dan linear SVM berdasarkan judul serta deskripsi laporan. Prediksi tidak mengubah data secara otomatis dan tetap perlu diverifikasi pemilik.
 - **Format dan tampilan data:** komponen antarmuka mobile, indikator loading/error, konfirmasi tindakan penting, serta penyegaran daftar.
 
-### Fitur penghuni kos (Tenant)
+### Modul tenant lama (tidak ditampilkan di aplikasi mobile)
+
+Kode modul tenant lama masih berada di repository, tetapi rute dan aksesnya tidak ditawarkan oleh aplikasi mobile yang sekarang khusus untuk pemilik kos.
 - **Beranda penghuni:** ringkasan informasi pribadi terkait kos.
 - **Kamar saya:** akses informasi kamar yang terkait dengan akun penghuni.
 - **Tagihan dan riwayat pembayaran:** melihat informasi pembayaran milik penghuni serta alur pembayaran simulasi.
@@ -207,3 +210,29 @@ Setelah workflow build Android berhasil, APK terbaru dapat diunduh langsung mela
 **[Download KosManage.apk](https://github.com/ahmaddafa946/KosManage_MobileApp/releases/latest/download/KosManage.apk)**
 
 Tautan ini mengarah ke APK pada GitHub Release terbaru. Build otomatis memerlukan repository variable `SUPABASE_URL` dan repository secret `SUPABASE_ANON_KEY` yang sudah diatur di Settings → Secrets and variables → Actions. Jika tautan belum tersedia, jalankan workflow **Build Android APK** dari tab Actions dan pastikan build berhasil.
+
+
+### Batasan klasifikasi maintenance
+Model klasifikasi menggunakan starter examples buatan untuk pengembangan, bukan dataset laporan pengguna yang telah divalidasi. Hasil Naive Bayes dan SVM adalah rekomendasi, bukan keputusan otomatis. Pemilik harus memeriksa hasil dan dapat mengubah kategori laporan secara manual. Lihat [panduan Smart Maintenance Classification](docs/MAINTENANCE-CLASSIFICATION.md) sebelum mengklaim akurasi model.
+
+
+## Google Login (Staging)
+
+The owner mobile app and KosManage Web provide Google sign-in through Supabase Auth.
+
+### Supabase and Google Cloud setup
+
+1. In Google Auth Platform, create a Web OAuth client and an Android OAuth client for the mobile package ID used by the generated Android project (`id.kosmanage.kos_manage_mobile` unless the Android application ID is customized).
+2. Register the Google Web Client ID and Android Client ID in Supabase Dashboard > Authentication > Providers > Google. Add the Google Client Secret from Google Cloud only in the Supabase Dashboard.
+3. Add the Supabase callback URL shown on that provider page to the Google Web OAuth client's Authorized redirect URIs.
+4. Add the deployed web origin, local web origin, and app redirect URLs to Supabase Authentication > URL Configuration as appropriate.
+5. For the mobile build, set GitHub Actions repository variable `GOOGLE_WEB_CLIENT_ID` to the Web OAuth Client ID. This is an identifier, not a client secret. Local builds can pass it with `--dart-define=GOOGLE_WEB_CLIENT_ID=...`.
+6. Configure the Android OAuth client with the SHA-1 fingerprint of the signing certificate used for the APK. Debug and release signing certificates may differ.
+
+Do not commit the Google Client Secret or any service-role key. Google authentication cannot be used until the Supabase provider is enabled and the credentials/redirects are configured.
+
+## Machine Learning and AI
+
+The mobile Owner app contains two on-device maintenance classification prototypes: Multinomial Naive Bayes and linear one-vs-rest SVM (TF-IDF). Both return recommendations and the owner remains responsible for selecting the saved category. The current 36 examples are hand-authored starter data, not a verified dataset; no production accuracy is claimed. See [Smart Maintenance Classification](docs/MAINTENANCE-CLASSIFICATION.md).
+
+The Web tenant maintenance form also includes an optional AI writing/triage assistant powered by Groq through the authenticated Supabase Edge Function `maintenance-ai-assist`. The function expects the Staging secret `GROQ_API_KEY`; configure it in Supabase Dashboard > Edge Functions > Secrets. Never place this key in a Vite variable, Dart define, repository file, or client app. The function masks common email/phone patterns, does not save the suggestion, and requires the user to review and apply it manually. Add the current Vercel Preview origin to the Staging `ALLOWED_ORIGINS` secret when testing a new Preview domain.

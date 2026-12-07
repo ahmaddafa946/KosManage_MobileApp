@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../domain/models/owner_dashboard_data.dart';
 import '../../../domain/services/owner_display.dart';
 import '../application/owner_dashboard_provider.dart';
+import '../application/owner_data_refresh_provider.dart';
 
 class OwnerDashboardPage extends ConsumerWidget {
   const OwnerDashboardPage({super.key, this.onNavigateTab});
@@ -13,8 +15,11 @@ class OwnerDashboardPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(ownerDataRefreshProvider);
     final dashboard = ref.watch(ownerDashboardProvider);
     return dashboard.when(
+      skipLoadingOnRefresh: false,
+      skipLoadingOnReload: false,
       loading: () => const Center(
         child: Padding(
           padding: EdgeInsets.all(32),
@@ -45,6 +50,35 @@ class OwnerDashboardPage extends ConsumerWidget {
 
             // Quick Actions
             _QuickActionsRow(onNavigate: onNavigateTab),
+            const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                leading: CircleAvatar(
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .primaryContainer
+                      .withValues(alpha: 0.7),
+                  child: Icon(
+                    Icons.chat_outlined,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                title: const Text(
+                  'WhatsApp Billing Bot',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                ),
+                subtitle: const Text(
+                  'Kelola penagihan otomatis, persetujuan Owner, & reminder WhatsApp.',
+                  style: TextStyle(fontSize: 12),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.push('/owner/whatsapp-billing'),
+              ),
+            ),
             const SizedBox(height: 20),
 
             // Section Header: Statistik
