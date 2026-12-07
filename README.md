@@ -214,3 +214,25 @@ Tautan ini mengarah ke APK pada GitHub Release terbaru. Build otomatis memerluka
 
 ### Batasan klasifikasi maintenance
 Model klasifikasi menggunakan starter examples buatan untuk pengembangan, bukan dataset laporan pengguna yang telah divalidasi. Hasil Naive Bayes dan SVM adalah rekomendasi, bukan keputusan otomatis. Pemilik harus memeriksa hasil dan dapat mengubah kategori laporan secara manual. Lihat [panduan Smart Maintenance Classification](docs/MAINTENANCE-CLASSIFICATION.md) sebelum mengklaim akurasi model.
+
+
+## Google Login (Staging)
+
+The owner mobile app and KosManage Web provide Google sign-in through Supabase Auth.
+
+### Supabase and Google Cloud setup
+
+1. In Google Auth Platform, create a Web OAuth client and an Android OAuth client for the mobile package ID used by the generated Android project (`id.kosmanage.kos_manage_mobile` unless the Android application ID is customized).
+2. Register the Google Web Client ID and Android Client ID in Supabase Dashboard > Authentication > Providers > Google. Add the Google Client Secret from Google Cloud only in the Supabase Dashboard.
+3. Add the Supabase callback URL shown on that provider page to the Google Web OAuth client's Authorized redirect URIs.
+4. Add the deployed web origin, local web origin, and app redirect URLs to Supabase Authentication > URL Configuration as appropriate.
+5. For the mobile build, set GitHub Actions repository variable `GOOGLE_WEB_CLIENT_ID` to the Web OAuth Client ID. This is an identifier, not a client secret. Local builds can pass it with `--dart-define=GOOGLE_WEB_CLIENT_ID=...`.
+6. Configure the Android OAuth client with the SHA-1 fingerprint of the signing certificate used for the APK. Debug and release signing certificates may differ.
+
+Do not commit the Google Client Secret or any service-role key. Google authentication cannot be used until the Supabase provider is enabled and the credentials/redirects are configured.
+
+## Machine Learning and AI
+
+The mobile Owner app contains two on-device maintenance classification prototypes: Multinomial Naive Bayes and linear one-vs-rest SVM (TF-IDF). Both return recommendations and the owner remains responsible for selecting the saved category. The current 36 examples are hand-authored starter data, not a verified dataset; no production accuracy is claimed. See [Smart Maintenance Classification](docs/MAINTENANCE-CLASSIFICATION.md).
+
+The Web tenant maintenance form also includes an optional AI writing/triage assistant powered by Groq through the authenticated Supabase Edge Function `maintenance-ai-assist`. The function expects the Staging secret `GROQ_API_KEY`; configure it in Supabase Dashboard > Edge Functions > Secrets. Never place this key in a Vite variable, Dart define, repository file, or client app. The function masks common email/phone patterns, does not save the suggestion, and requires the user to review and apply it manually. Add the current Vercel Preview origin to the Staging `ALLOWED_ORIGINS` secret when testing a new Preview domain.

@@ -16,6 +16,7 @@ void main() {
     expect(find.byKey(const Key('login-email')), findsOneWidget);
     expect(find.byKey(const Key('login-password')), findsOneWidget);
     expect(find.byKey(const Key('login-submit')), findsOneWidget);
+    expect(find.byKey(const Key('login-google')), findsOneWidget);
     expect(find.byKey(const Key('login-register')), findsOneWidget);
     expect(find.text('Penghuni'), findsNothing);
     expect(find.byKey(const Key('login-demo')), findsNothing);
