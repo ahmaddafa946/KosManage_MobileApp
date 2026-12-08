@@ -29,7 +29,7 @@ class _OwnerShellPageState extends State<OwnerShellPage> {
   @override
   void initState() {
     super.initState();
-    _index = widget.initialTab.clamp(0, 4);
+    _index = widget.initialTab.clamp(0, 4).toInt();
   }
 
   static const _items = [
