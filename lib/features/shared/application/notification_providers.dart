@@ -77,7 +77,7 @@ final unreadNotificationCountProvider = StreamProvider.autoDispose<int>((ref) {
         },
         (_) => unawaited(refreshCount()),
       )
-      .subscribe((status, [error]) {
+      .subscribe((status) {
         if (status == 'SUBSCRIBED') {
           unawaited(refreshCount());
         }
