@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kos_manage_mobile/data/repositories/telegram_repository.dart';
+import 'package:kos_manage_mobile/domain/models/app_role.dart';
 import 'package:kos_manage_mobile/domain/models/telegram_settings.dart';
 import 'package:kos_manage_mobile/domain/models/user_profile.dart';
 import 'package:kos_manage_mobile/features/home/presentation/home_gate_page.dart';
@@ -69,8 +70,8 @@ void main() {
             currentProfileProvider.overrideWith(
               (ref) async => const UserProfile(
                 id: 'owner-1',
-                role: 'owner',
-                fullName: 'Owner Test',
+                role: AppRole.owner,
+                name: 'Owner Test',
               ),
             ),
           ],
@@ -122,8 +123,8 @@ void main() {
             currentProfileProvider.overrideWith(
               (ref) async => const UserProfile(
                 id: 'owner-1',
-                role: 'owner',
-                fullName: 'Owner Test',
+                role: AppRole.owner,
+                name: 'Owner Test',
               ),
             ),
           ],
