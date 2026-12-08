@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -18,17 +20,17 @@ final notificationsProvider =
     return Stream.value(const <PaymentNotification>[]);
   }
 
+  // Apply the row limit in the Supabase query itself. Taking 50 after the
+  // stream emits does not limit the initial database result or SDK memory.
   return client
       .from('notifications')
       .stream(primaryKey: ['id'])
       .eq('profile_id', uid)
-      .map((events) {
-        final rows = events
-            .map((event) => PaymentNotification.fromJson(event))
-            .toList(growable: true)
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        return rows.take(50).toList(growable: false);
-      });
+      .order('created_at', ascending: false)
+      .limit(50)
+      .map((events) => events
+          .map(PaymentNotification.fromJson)
+          .toList(growable: false));
 });
 
 final unreadNotificationCountProvider = StreamProvider.autoDispose<int>((ref) {
@@ -37,11 +39,55 @@ final unreadNotificationCountProvider = StreamProvider.autoDispose<int>((ref) {
   final uid = profileAsync.value?.id ?? client.auth.currentUser?.id;
   if (uid == null || uid.isEmpty) return Stream.value(0);
 
-  return client
-      .from('notifications')
-      .stream(primaryKey: ['id'])
-      .eq('profile_id', uid)
-      .map((events) {
-        return events.where((e) => e['is_read'] == false).length;
+  // The unread count must cover the full history, not only the latest 50 rows.
+  // Use a filtered COUNT query in response to Realtime changes rather than
+  // streaming every notification row into memory.
+  final controller = StreamController<int>();
+  var disposed = false;
+  var latestRequest = 0;
+
+  Future<void> refreshCount() async {
+    final request = ++latestRequest;
+    try {
+      final count = await client
+          .from('notifications')
+          .count(CountOption.exact)
+          .eq('profile_id', uid)
+          .eq('is_read', false);
+
+      if (!disposed && request == latestRequest) {
+        controller.add(count);
+      }
+    } catch (error, stackTrace) {
+      if (!disposed && request == latestRequest) {
+        controller.addError(error, stackTrace);
+      }
+    }
+  }
+
+  final channel = client
+      .channel('notification-unread:$uid')
+      .on(
+        'postgres_changes',
+        {
+          'event': '*',
+          'schema': 'public',
+          'table': 'notifications',
+          'filter': 'profile_id=eq.$uid',
+        },
+        (_) => unawaited(refreshCount()),
+      )
+      .subscribe((status, [error]) {
+        if (status == 'SUBSCRIBED') {
+          unawaited(refreshCount());
+        }
       });
+
+  ref.onDispose(() {
+    disposed = true;
+    unawaited(client.removeChannel(channel));
+    unawaited(controller.close());
+  });
+
+  return controller.stream;
 });
