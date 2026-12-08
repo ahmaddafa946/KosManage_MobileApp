@@ -17,5 +17,13 @@ void main() {
     test('unknown events return to dashboard', () {
       expect(notificationDestination('general_information'), '/home');
     });
+
+    test('owner tab selection has a stable route for notification deep links', () {
+      expect(ownerTabLocation(0), '/home');
+      expect(ownerTabLocation(1), '/home?tab=rooms');
+      expect(ownerTabLocation(2), '/home?tab=tenants');
+      expect(ownerTabLocation(3), '/home?tab=payments');
+      expect(ownerTabLocation(4), '/home?tab=reports');
+    });
   });
 }
