@@ -146,6 +146,7 @@ class NotificationCenterPage extends ConsumerWidget {
             onRefresh: () async {
               ref.invalidate(notificationsProvider);
               ref.invalidate(unreadNotificationCountProvider);
+              await ref.read(notificationsProvider.future);
             },
             child: ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
