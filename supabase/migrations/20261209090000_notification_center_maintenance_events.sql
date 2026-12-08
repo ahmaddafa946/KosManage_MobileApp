@@ -72,8 +72,8 @@ BEGIN
     END IF;
 
   ELSIF TG_OP = 'UPDATE' AND NEW.status IS DISTINCT FROM OLD.status THEN
-    SELECT t.profile_id, t.name
-    INTO v_tenant_profile_id, v_tenant_name
+    SELECT t.profile_id
+    INTO v_tenant_profile_id
     FROM public.tenants AS t
     WHERE t.id = NEW.tenant_id;
 
