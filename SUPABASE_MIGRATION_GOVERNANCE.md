@@ -7,7 +7,7 @@ Single Source of Truth (SSOT) governance untuk SQL migrations, Supabase CLI comp
 - **Canonical Repository:** `KosManage_MobileApp/supabase/`
   - `supabase/config.toml` — konfigurasi lokal & JWT verification per Edge Function (`project_id = "default"`, tidak terhubung ke remote)
   - `supabase/functions/` — seluruh 8 Supabase Edge Functions & `_shared/`
-  - `supabase/migrations/` — katalog aktif **23 migration SQL** (seluruhnya 14-digit unik, 0 duplikasi)
+  - `supabase/migrations/` — katalog aktif **28 migration SQL** (seluruhnya 14-digit unik, 0 duplikasi)
   - `supabase/tests/` — suite uji keamanan SQL (`database_security_and_settlement_test.sql`)
 - **Repository Web (`KosManage/supabase/migrations/`):** File migration lama tetap dipertahankan di repo Web agar static test Web (`rlsIsolation.test.ts`, `securityHardening.test.ts`, `storagePolicies.test.ts`) tetap lulus, namun seluruh migration baru hanya ditambahkan di canonical `KosManage_MobileApp/supabase/migrations/`.
 - **`supabase/migrations_proposed/` (5 file):** Arsip proposal desain lama — **bukan** bagian dari katalog aktif dan tidak dipromosikan otomatis.
@@ -31,7 +31,7 @@ Pada Phase 9, pengujian empiris dengan **Supabase CLI v2.121.0** membuktikan bah
 > **PERINGATAN PRODUCTION & REMOTE HISTORY:**
 > Rename 6 file di atas **BELUM BOLEH diterapkan langsung ke production** atau database remote yang sudah memiliki histori 8-digit di `supabase_migrations.schema_migrations` tanpa audit read-only terlebih dahulu. Backup ke-6 file asli dan governance tersimpan lokal di direktori backup Phase 10.
 
-## 3. Urutan Dependency 23 Migration Aktif (Seluruhnya 14-Digit Unik)
+## 3. Urutan Dependency 28 Migration Aktif (Seluruhnya 14-Digit Unik)
 
 1. `20260326000000_init_kosmanage.sql` — Schema inti, triggers, RLS dasar
 2. `20260327000000_identity_role_foundation.sql` — Role `owner`/`tenant`, `tenants.profile_id`
@@ -56,6 +56,11 @@ Pada Phase 9, pengujian empiris dengan **Supabase CLI v2.121.0** membuktikan bah
 21. `20261203000000_harden_properties_insert_and_revoke_simulated_payment.sql` — `private.is_owner_profile()` + cabut `start_simulated_payment`
 22. `20261203120000_atomic_payment_settlement_and_renewal_idempotency.sql` — `UNIQUE(payment_id)` pada `rental_renewals` + `tenant_app_opt_in` + `settle_payment_transaction()`
 23. `20261203130000_reconcile_profile_role_guard_triggers.sql` — Cabut trigger legacy `prevent_role_escalation`, pertahankan `profiles_guard_role_change`
+24. `20261203140000_grant_table_privileges_for_roles.sql` — Grant privilege tabel per role untuk akses terkontrol.
+25. `20261204142917_monthly_property_billing_batch.sql` — Pembuatan tagihan bulanan per properti.
+26. `20261204144218_monthly_billing_no_automatic_lease_renewal.sql` — Hardening billing agar penerbitan tagihan tidak otomatis memperpanjang sewa.
+27. `20261207150000_remove_whatsapp_and_add_telegram.sql` — Penghapusan objek WhatsApp lama dan fondasi integrasi Telegram.
+28. `20261209090000_notification_center_maintenance_events.sql` — Notifikasi in-app maintenance untuk Owner/Tenant dan publikasi Realtime.
 
 ## 4. Perbedaan Migration History Lokal vs Remote
 
