@@ -182,6 +182,50 @@ BEGIN
     RAISE EXCEPTION 'FAIL: tenant could not mark their own notification as read';
   END IF;
 
+  -- Resolved means maintenance is completed for the Tenant.
+  PERFORM set_config('request.jwt.claim.sub', v_owner_id::text, true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+  SET LOCAL ROLE authenticated;
+
+  UPDATE public.maintenance_reports
+  SET status = 'resolved'
+  WHERE id = v_report_id;
+
+  RESET ROLE;
+
+  SELECT count(*) INTO v_count
+  FROM public.notifications
+  WHERE profile_id = v_tenant_profile_id
+    AND type = 'maintenance_status_changed'
+    AND data ->> 'maintenance_report_id' = v_report_id::text
+    AND data ->> 'status' = 'resolved';
+
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'FAIL: resolved transition did not create one completed notification';
+  END IF;
+
+  -- Closed is a separate lifecycle event and must also be persisted.
+  PERFORM set_config('request.jwt.claim.sub', v_owner_id::text, true);
+  PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+  SET LOCAL ROLE authenticated;
+
+  UPDATE public.maintenance_reports
+  SET status = 'closed'
+  WHERE id = v_report_id;
+
+  RESET ROLE;
+
+  SELECT count(*) INTO v_count
+  FROM public.notifications
+  WHERE profile_id = v_tenant_profile_id
+    AND type = 'maintenance_status_changed'
+    AND data ->> 'maintenance_report_id' = v_report_id::text
+    AND data ->> 'status' = 'closed';
+
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'FAIL: closed transition did not create one notification';
+  END IF;
+
   -- Authenticated clients must not be able to forge notification rows.
   PERFORM set_config('request.jwt.claim.sub', v_tenant_profile_id::text, true);
   PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
