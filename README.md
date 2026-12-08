@@ -110,6 +110,23 @@ atau target Android:
 
 Publishable key memang digunakan pada aplikasi client. Jangan pernah memasukkan service-role key, bot token, webhook secret, atau secret server-side ke aplikasi mobile.
 
+## Google Sign-In (Owner Mobile)
+
+Login Google pada aplikasi Mobile menggunakan `google_sign_in` dan Supabase Auth `signInWithIdToken`. Aplikasi tetap khusus Owner; akun Tenant akan ditolak setelah profil diverifikasi.
+
+Konfigurasi eksternal yang wajib disiapkan sebelum login Google dapat dipakai:
+
+1. Di Google Cloud Console, buat OAuth Client ID untuk **Web application** dan **Android**. Untuk Android, daftarkan package/application ID `id.kosmanage` serta SHA-1 dari sertifikat yang menandatangani APK. Android menggunakan Web Client ID sebagai `serverClientId`; dokumentasi plugin juga mengizinkan konfigurasi ini tanpa `google-services.json`, asalkan `serverClientId` diberikan.
+2. Aktifkan provider Google pada Supabase Dashboard → Authentication → Sign In / Providers → Google. Masukkan Web Client ID dan Client Secret dari Google Cloud. Authorized redirect URI pada Google Cloud adalah callback Supabase: `https://dwtczpljhjdqtpfhdmte.supabase.co/auth/v1/callback`.
+3. Untuk iOS, buat OAuth Client ID tipe iOS, tambahkan client ID ke `Info.plist` sebagai `GIDClientID`, dan tambahkan reversed client ID sebagai URL scheme callback. Sediakan client ID tersebut saat build sebagai `GOOGLE_IOS_CLIENT_ID`.
+4. Tambahkan Web Client ID sebagai GitHub Actions repository variable bernama `GOOGLE_WEB_CLIENT_ID`. Workflow PR dan workflow release APK dari `main` sama-sama meneruskannya sebagai Dart define. Untuk menjalankan lokal Android, berikan nilai saat build/run:
+
+       flutter run -d <device-id> --dart-define="GOOGLE_WEB_CLIENT_ID=<web-client-id>"
+
+   Untuk iOS, sertakan juga `--dart-define="GOOGLE_IOS_CLIENT_ID=<ios-client-id>`.
+
+Web Flutter memakai Supabase OAuth redirect, bukan `GoogleSignIn.authenticate()`; Web React juga memakai redirect Supabase. Web Client ID bukan Client Secret. Jangan memasukkan Google Client Secret ke APK, source code, GitHub Actions variable, atau chat; simpan hanya pada konfigurasi Google provider di Supabase. APK tetap dapat dibangun tanpa variabel tersebut, tetapi tombol Google akan menampilkan pesan konfigurasi saat ditekan.
+
 ## Tests
 
     flutter pub get

@@ -66,7 +66,9 @@ String profileErrorMessage(Object error) {
 }
 
 class HomeGatePage extends ConsumerWidget {
-  const HomeGatePage({super.key});
+  const HomeGatePage({super.key, this.initialTab = 0});
+
+  final int initialTab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -114,6 +116,7 @@ class HomeGatePage extends ConsumerWidget {
             return OwnerShellPage(
               key: ValueKey('owner-shell-${userProfile.id}'),
               profile: userProfile,
+              initialTab: initialTab,
             );
           case AppRole.tenant:
             return _OwnerOnlyAccountNotice(

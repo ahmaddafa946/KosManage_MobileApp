@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../home/presentation/home_gate_page.dart';
+import '../../../domain/services/google_sign_in_configuration.dart';
 import '../../owner/application/owner_dashboard_provider.dart';
 import '../../owner/application/owner_data_refresh_provider.dart';
 import '../../owner/application/owner_module_providers.dart';
@@ -30,6 +32,37 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     super.dispose();
   }
 
+  Future<void> _finishAuthenticatedLogin() async {
+    // Always resolve the profile for the newly authenticated session and
+    // clear the previous account's cached owner workspace state.
+    ref
+      ..invalidate(currentProfileProvider)
+      ..invalidate(ownerPropertyProvider)
+      ..invalidate(ownerDashboardProvider)
+      ..invalidate(ownerPendingCashTransactionsProvider)
+      ..invalidate(ownerDataRefreshProvider);
+
+    final freshProfile = await ref.read(currentProfileProvider.future);
+    final roleMessage = ownerOnlyLoginMessage(
+      actualRole: freshProfile.role.name,
+    );
+    if (roleMessage != null) {
+      await ref.read(authControllerProvider.notifier).signOut();
+      ref.invalidate(currentProfileProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(roleMessage),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    context.go('/home');
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
@@ -41,37 +74,30 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             email: _emailController.text.trim(),
             password: _passwordController.text,
           );
-
-      // Always resolve the profile for the newly authenticated session
-      // and clear any previous account's cached owner workspace state.
-      ref
-        ..invalidate(currentProfileProvider)
-        ..invalidate(ownerPropertyProvider)
-        ..invalidate(ownerDashboardProvider)
-        ..invalidate(ownerPendingCashTransactionsProvider)
-        ..invalidate(ownerDataRefreshProvider);
-      final freshProfile = await ref.read(currentProfileProvider.future);
-      final roleMessage = ownerOnlyLoginMessage(
-        actualRole: freshProfile.role.name,
-      );
-      if (roleMessage != null) {
-        await ref.read(authControllerProvider.notifier).signOut();
-        ref.invalidate(currentProfileProvider);
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(roleMessage),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-        return;
-      }
-
-      debugPrint(
-        'Login success role=${freshProfile.role.name} user=${freshProfile.id}',
-      );
+      await _finishAuthenticatedLogin();
+    } catch (error) {
       if (!mounted) return;
-      context.go('/home');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_loginErrorMessage(error)),
+          backgroundColor: Theme.of(context).colorScheme.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    FocusScope.of(context).unfocus();
+    try {
+      await ref.read(authControllerProvider.notifier).signInWithGoogle();
+      final shouldResolveProfile = shouldResolveProfileImmediatelyAfterGoogleSignIn(
+        isWeb: kIsWeb,
+        platform: defaultTargetPlatform,
+      );
+      // Supabase OAuth redirects the browser and establishes the session on
+      // the callback load. Do not query the profile before that navigation.
+      if (shouldResolveProfile) await _finishAuthenticatedLogin();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -90,6 +116,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         text.contains('invalid_credentials') ||
         text.contains('email not confirmed')) {
       return 'Email atau kata sandi tidak valid.';
+    }
+    if (text.contains('google_web_client_id')) {
+      return 'Login Google belum dikonfigurasi untuk build ini.';
+    }
+    if (text.contains('google_ios_client_id')) {
+      return 'Login Google iOS belum dikonfigurasi untuk build ini.';
+    }
+    if (text.contains('hanya didukung pada android dan ios')) {
+      return 'Login Google hanya tersedia pada Android dan iOS.';
     }
     if (text.contains('network') ||
         text.contains('socket') ||
@@ -382,6 +417,23 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 ),
                               )
                             : const Text('Masuk'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 48,
+                      child: OutlinedButton.icon(
+                        key: const Key('login-google'),
+                        onPressed: isLoading ? null : _signInWithGoogle,
+                        icon: const Icon(Icons.account_circle_outlined),
+                        label: const Text('Lanjutkan dengan Google'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppTheme.ink,
+                          side: BorderSide(color: scheme.outlineVariant),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
