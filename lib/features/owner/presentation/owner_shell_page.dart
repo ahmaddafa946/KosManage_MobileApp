@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../domain/models/user_profile.dart';
 import '../../shared/presentation/notification_bell_button.dart';
+import '../../../domain/services/notification_navigation.dart';
 import 'owner_dashboard_page.dart';
 import 'payments_page.dart';
 import 'reports_page.dart';
@@ -66,9 +67,15 @@ class _OwnerShellPageState extends State<OwnerShellPage> {
   ];
 
   void _onNavigate(int index) {
-    if (index >= 0 && index < _items.length) {
-      setState(() => _index = index);
+    if (index < 0 || index >= _items.length) return;
+
+    // Keep the route query synchronized with the selected bottom tab so a
+    // later notification deep link can select the same tab again.
+    final destination = ownerTabLocation(index);
+    if (GoRouterState.of(context).uri.toString() != destination) {
+      context.go(destination);
     }
+    if (_index != index) setState(() => _index = index);
   }
 
   @override
@@ -164,7 +171,7 @@ class _OwnerShellPageState extends State<OwnerShellPage> {
       body: _buildPage(),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (value) => setState(() => _index = value),
+        onDestinationSelected: _onNavigate,
         destinations: _items
             .map(
               (item) => NavigationDestination(
