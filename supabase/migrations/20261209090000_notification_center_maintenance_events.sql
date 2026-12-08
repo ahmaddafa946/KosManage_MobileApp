@@ -22,11 +22,13 @@ BEGIN
     SELECT
       p.owner_id,
       t.name,
-      r.room_number
+      r.room_number,
+      t.profile_id
     INTO
       v_owner_id,
       v_tenant_name,
-      v_room_number
+      v_room_number,
+      v_tenant_profile_id
     FROM public.properties AS p
     LEFT JOIN public.tenants AS t
       ON t.id = NEW.tenant_id
@@ -59,6 +61,36 @@ BEGIN
           END
         ),
         'maintenance_created',
+        pg_catalog.jsonb_build_object(
+          'entity_type', 'maintenance_report',
+          'entity_id', NEW.id,
+          'maintenance_report_id', NEW.id,
+          'property_id', NEW.property_id,
+          'room_id', NEW.room_id,
+          'tenant_id', NEW.tenant_id,
+          'status', NEW.status
+        )
+      );
+    END IF;
+
+    -- Confirm receipt to the linked Tenant account that submitted this report.
+    IF v_tenant_profile_id IS NOT NULL
+       AND v_tenant_profile_id = (SELECT auth.uid()) THEN
+      INSERT INTO public.notifications (
+        profile_id,
+        title,
+        message,
+        type,
+        data
+      )
+      VALUES (
+        v_tenant_profile_id,
+        'Laporan maintenance diterima',
+        pg_catalog.format(
+          'Laporan "%s" telah diterima dan menunggu penanganan pemilik kos.',
+          NEW.title
+        ),
+        'maintenance_received',
         pg_catalog.jsonb_build_object(
           'entity_type', 'maintenance_report',
           'entity_id', NEW.id,
