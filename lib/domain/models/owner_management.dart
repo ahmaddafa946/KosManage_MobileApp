@@ -139,6 +139,9 @@ class OwnerPayment {
     required this.amountDue,
     required this.amountPaid,
     required this.status,
+    this.billingApprovalStatus = 'not_required',
+    this.approvedAt,
+    this.approvedBy,
     this.invoiceNumber,
     this.periodStart,
     this.periodEnd,
@@ -146,12 +149,14 @@ class OwnerPayment {
     this.renewalAppliedAt,
     this.tenantId,
     this.tenantName,
+    this.tenantPhone,
     this.roomNumber,
     this.paymentDate,
     this.paymentMethod,
     this.paymentReference,
     this.paymentUrl,
     this.paidAt,
+    this.createdAt,
     this.notes,
   });
 
@@ -161,6 +166,9 @@ class OwnerPayment {
   final num amountDue;
   final num amountPaid;
   final String status;
+  final String billingApprovalStatus;
+  final String? approvedAt;
+  final String? approvedBy;
   final String? invoiceNumber;
   final String? periodStart;
   final String? periodEnd;
@@ -168,12 +176,14 @@ class OwnerPayment {
   final String? renewalAppliedAt;
   final String? tenantId;
   final String? tenantName;
+  final String? tenantPhone;
   final String? roomNumber;
   final String? paymentDate;
   final String? paymentMethod;
   final String? paymentReference;
   final String? paymentUrl;
   final String? paidAt;
+  final String? createdAt;
   final String? notes;
 
   num get remaining {
@@ -195,6 +205,10 @@ class OwnerPayment {
       amountDue: json['amount_due'] as num? ?? 0,
       amountPaid: json['amount_paid'] as num? ?? 0,
       status: json['status'] as String? ?? 'unpaid',
+      billingApprovalStatus:
+          json['billing_approval_status'] as String? ?? 'not_required',
+      approvedAt: json['approved_at'] as String?,
+      approvedBy: json['approved_by'] as String?,
       invoiceNumber: json['invoice_number'] as String?,
       periodStart: json['period_start'] as String?,
       periodEnd: json['period_end'] as String?,
@@ -202,12 +216,14 @@ class OwnerPayment {
       renewalAppliedAt: json['renewal_applied_at'] as String?,
       tenantId: json['tenant_id'] as String? ?? tenant?['id'] as String?,
       tenantName: tenant?['name'] as String?,
+      tenantPhone: tenant?['phone'] as String?,
       roomNumber: room?['room_number'] as String?,
       paymentDate: json['payment_date'] as String?,
       paymentMethod: json['payment_method'] as String?,
       paymentReference: json['payment_reference'] as String?,
       paymentUrl: json['payment_url'] as String?,
       paidAt: json['paid_at'] as String?,
+      createdAt: json['created_at'] as String?,
       notes: json['notes'] as String?,
     );
   }

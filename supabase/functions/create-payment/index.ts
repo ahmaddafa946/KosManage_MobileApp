@@ -73,12 +73,12 @@ Deno.serve(async (req: Request) => {
       return errorResponse("No outstanding amount.", 409, "ALREADY_PAID");
     }
 
-    // 6. Cancel any existing pending transaction for this invoice
+    // 6. Prevent duplicate active transactions (created, pending, or waiting_confirmation)
     const { data: existingTx } = await admin
       .from("payment_transactions")
       .select("id, order_id, status")
       .eq("payment_id", invoice_id)
-      .in("status", ["created", "pending"])
+      .in("status", ["created", "pending", "waiting_confirmation"])
       .limit(1)
       .maybeSingle();
 

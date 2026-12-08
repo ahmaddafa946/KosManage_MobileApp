@@ -115,9 +115,6 @@ class _FakePaymentTransactionRepository
   List<PaymentTransaction> transactions;
 
   @override
-  Future<void> cancelTransaction(String transactionId) async {}
-
-  @override
   Future<PaymentTransaction?> getActiveTransaction(String paymentId) async {
     for (final transaction in transactions) {
       if (transaction.paymentId == paymentId &&

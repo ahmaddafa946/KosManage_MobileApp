@@ -14,3 +14,18 @@ verify_jwt = true
 
 [functions.payment-status]
 verify_jwt = true
+
+[functions.telegram-link]
+verify_jwt = true
+
+[functions.telegram-unlink]
+verify_jwt = true
+
+[functions.telegram-test]
+verify_jwt = true
+
+[functions.telegram-notify]
+verify_jwt = true
+
+[functions.telegram-webhook]
+verify_jwt = false

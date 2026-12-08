@@ -6,8 +6,10 @@ import '../../../data/repositories/owner_property_repository.dart';
 import '../../../data/repositories/owner_reports_repository.dart';
 import '../../../data/repositories/owner_rooms_repository.dart';
 import '../../../data/repositories/owner_tenants_repository.dart';
+import '../../../data/repositories/telegram_repository.dart';
 import '../../../domain/models/owner_management.dart';
 import '../../../domain/models/payment_transaction.dart';
+import '../../home/presentation/home_gate_page.dart';
 
 final ownerPropertyRepositoryProvider = Provider<OwnerPropertyRepository>((
   ref,
@@ -33,18 +35,33 @@ final ownerReportsRepositoryProvider = Provider<OwnerReportsRepository>((ref) {
   return SupabaseOwnerReportsRepository(Supabase.instance.client);
 });
 
-final ownerPropertyProvider = FutureProvider<OwnerProperty>((ref) async {
-  final session = Supabase.instance.client.auth.currentSession;
-  if (session == null) {
-    throw StateError('Sesi login tidak ditemukan.');
-  }
-  return ref
-      .read(ownerPropertyRepositoryProvider)
-      .getPrimaryProperty(session.user.id);
+final telegramRepositoryProvider = Provider<TelegramRepository>((ref) {
+  return SupabaseTelegramRepository(Supabase.instance.client);
 });
 
-final ownerPendingCashTransactionsProvider = FutureProvider.autoDispose<List<PaymentTransaction>>((ref) async {
-  final propertyAsync = await ref.watch(ownerPropertyProvider.future);
-  final repo = ref.read(ownerPaymentsRepositoryProvider);
-  return repo.getPendingCashTransactions(propertyAsync.id);
+final ownerPropertyByOwnerIdProvider =
+    FutureProvider.autoDispose.family<OwnerProperty, String>((
+      ref,
+      ownerId,
+    ) async {
+      if (ownerId.isEmpty) {
+        throw StateError('Sesi login tidak ditemukan.');
+      }
+      return ref
+          .watch(ownerPropertyRepositoryProvider)
+          .getPrimaryProperty(ownerId);
+    });
+
+final ownerPropertyProvider = FutureProvider.autoDispose<OwnerProperty>((
+  ref,
+) async {
+  final profile = await ref.watch(currentProfileProvider.future);
+  return ref.watch(ownerPropertyByOwnerIdProvider(profile.id).future);
 });
+
+final ownerPendingCashTransactionsProvider =
+    FutureProvider.autoDispose<List<PaymentTransaction>>((ref) async {
+      final property = await ref.watch(ownerPropertyProvider.future);
+      final repo = ref.watch(ownerPaymentsRepositoryProvider);
+      return repo.getPendingCashTransactions(property.id);
+    });

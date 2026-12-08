@@ -6,6 +6,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../domain/models/app_role.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../home/presentation/home_gate_page.dart';
+import '../../owner/application/owner_dashboard_provider.dart';
+import '../../owner/application/owner_data_refresh_provider.dart';
+import '../../owner/application/owner_module_providers.dart';
+import '../../shared/application/notification_providers.dart';
 import '../../tenant/presentation/tenant_shell_page.dart';
 import 'theme_controller.dart';
 
@@ -42,6 +46,12 @@ class SettingsPage extends ConsumerWidget {
         await ref.read(authControllerProvider.notifier).signOut();
         ref
           ..invalidate(currentProfileProvider)
+          ..invalidate(ownerPropertyProvider)
+          ..invalidate(ownerDashboardProvider)
+          ..invalidate(ownerPendingCashTransactionsProvider)
+          ..invalidate(ownerDataRefreshProvider)
+          ..invalidate(notificationsProvider)
+          ..invalidate(unreadNotificationCountProvider)
           ..invalidate(currentTenantProvider);
         if (context.mounted) {
           context.go('/login');
@@ -228,10 +238,29 @@ class SettingsPage extends ConsumerWidget {
 
           // Security & System info
           Text(
-            'Informasi & Keamanan',
+            'Integrasi & Keamanan',
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w700,
               color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: ListTile(
+              leading: Icon(
+                Icons.send_rounded,
+                color: colorScheme.primary,
+              ),
+              title: const Text(
+                'Pengaturan Notifikasi Telegram',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+              ),
+              subtitle: const Text(
+                'Hubungkan bot Telegram, atur preferensi notifikasi, & kirim percobaan.',
+                style: TextStyle(fontSize: 12),
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => context.push('/owner/telegram-notifications'),
             ),
           ),
           const SizedBox(height: 8),

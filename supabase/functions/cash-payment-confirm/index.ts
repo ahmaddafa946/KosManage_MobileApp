@@ -33,10 +33,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (status === "rejected") {
-      const { error: rejectError } = await admin.from("payment_transactions")
-        .update({ status: "rejected", updated_at: new Date().toISOString() })
-        .eq("id", tx.id).eq("status", "waiting_confirmation");
-      if (rejectError) throw rejectError;
+      await processPaymentSettlement(admin, tx.order_id, "MANUAL-CASH-REJECT", "rejected");
 
       const { data: tenant } = await admin.from("tenants").select("profile_id").eq("id", tx.tenant_id).single();
       if (tenant?.profile_id) {

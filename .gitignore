@@ -131,3 +131,5 @@ tool/env/*.json
 .env
 .env.*
 !.env.example
+
+/supabase/.env.whatsapp-demo.local
