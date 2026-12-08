@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../domain/models/user_profile.dart';
+import '../../shared/presentation/notification_bell_button.dart';
 import 'owner_dashboard_page.dart';
 import 'payments_page.dart';
 import 'reports_page.dart';
@@ -9,9 +10,14 @@ import 'rooms_page.dart';
 import 'tenants_page.dart';
 
 class OwnerShellPage extends StatefulWidget {
-  const OwnerShellPage({super.key, required this.profile});
+  const OwnerShellPage({
+    super.key,
+    required this.profile,
+    this.initialTab = 0,
+  });
 
   final UserProfile profile;
+  final int initialTab;
 
   @override
   State<OwnerShellPage> createState() => _OwnerShellPageState();
@@ -19,6 +25,12 @@ class OwnerShellPage extends StatefulWidget {
 
 class _OwnerShellPageState extends State<OwnerShellPage> {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _index = widget.initialTab.clamp(0, 4).toInt();
+  }
 
   static const _items = [
     (
@@ -64,6 +76,8 @@ class _OwnerShellPageState extends State<OwnerShellPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.profile.id != widget.profile.id) {
       _index = 0;
+    } else if (oldWidget.initialTab != widget.initialTab) {
+      _index = widget.initialTab.clamp(0, 4).toInt();
     }
   }
 
@@ -115,6 +129,7 @@ class _OwnerShellPageState extends State<OwnerShellPage> {
           ],
         ),
         actions: [
+          const NotificationBellButton(),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: InkWell(
