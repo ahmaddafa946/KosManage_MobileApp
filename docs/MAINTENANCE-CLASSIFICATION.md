@@ -1,39 +1,52 @@
-# Smart Maintenance Classification
+# Smart Maintenance Classification and Urgency
 
 ## Scope
 
-KosManage Owner dapat melihat dua rekomendasi kategori untuk setiap laporan maintenance:
+KosManage Owner Mobile menampilkan dua rekomendasi klasifikasi kategori laporan:
 - Multinomial Naive Bayes
 - Linear SVM one-vs-rest dengan TF-IDF
 
-Keduanya membaca gabungan judul dan deskripsi. Kategori mengikuti constraint database:
+KosManage juga menampilkan rekomendasi tingkat urgensi laporan dengan dua algoritma:
+- Multinomial Naive Bayes
+- Linear SVM one-vs-rest dengan TF-IDF
+
+Klasifikasi kategori memakai nilai yang sesuai dengan constraint database:
 `AC`, `electrical`, `plumbing`, `furniture`, `internet`, dan `other`.
 
-Pemilik tetap menjadi pengambil keputusan. Prediksi tidak mengubah kategori laporan secara otomatis. Pemilik dapat memeriksa kedua saran lalu memilih kategori aktual melalui dropdown pada kartu laporan. Perubahan manual disimpan ke kolom `maintenance_reports.category` melalui Supabase dan tetap tunduk pada RLS.
+Klasifikasi urgensi menghasilkan salah satu dari:
+- `high`: indikasi risiko keselamatan atau kerusakan yang dapat menyebar dengan cepat.
+- `medium`: fasilitas atau aktivitas normal terganggu dan perlu ditangani dalam waktu dekat.
+- `low`: masalah ringan atau kosmetik yang tidak menghalangi penggunaan ruang secara aman.
 
 ## Model and data
 
-Contoh pelatihan awal berada di `lib/domain/services/maintenance_training_data.dart`. Isinya adalah contoh buatan untuk membantu implementasi dan uji fungsional; bukan laporan pengguna yang sudah tervalidasi dan bukan dataset produksi. Model dilatih di perangkat dari contoh tersebut.
+Contoh pelatihan kategori ada di `lib/domain/services/maintenance_training_data.dart`.
+Contoh pelatihan urgensi ada di `lib/domain/services/maintenance_urgency_classifier.dart`.
 
-SVM menggunakan representasi TF-IDF unigram, pendekatan linear one-vs-rest, hinge loss, dan optimisasi Pegasos deterministik. Nilai margin SVM bukan probabilitas. Skor relatif Naive Bayes juga bukan probabilitas terkalibrasi.
+Kedua dataset adalah contoh sintetis yang disusun untuk pengembangan dan uji fungsional. Dataset tersebut bukan laporan tenant nyata, bukan data yang telah divalidasi oleh ahli, dan bukan dataset produksi.
 
-## User experience
+Kedua model membaca gabungan judul dan deskripsi. SVM menggunakan representasi TF-IDF unigram, pendekatan linear one-vs-rest, hinge loss, dan optimisasi Pegasos deterministik.
 
-- Kedua model memberi saran secara berdampingan.
-- Bila prediksi sama, UI memberi indikasi bahwa model sependapat.
-- Bila prediksi berbeda atau teks tidak cukup informatif, UI meminta pemeriksaan manual.
-- Dropdown kategori adalah nilai yang disimpan. Tidak ada prediksi yang otomatis menimpa data laporan.
-- Kategori yang dipilih owner tetap dibatasi pada enum yang digunakan database.
+Skor relatif Naive Bayes bukan probabilitas terkalibrasi. Margin SVM adalah nilai keputusan mentah, bukan persentase akurasi atau probabilitas.
+
+## Owner experience and decision control
+
+- Owner melihat rekomendasi Naive Bayes dan SVM berdampingan pada setiap kartu laporan maintenance di aplikasi Mobile.
+- Hasil urgensi membantu Owner memilah laporan yang mungkin perlu ditangani lebih dahulu.
+- Bila kedua model berbeda, teks tidak informatif, atau skor model lemah, aplikasi meminta Owner melakukan pemeriksaan manual.
+- Prioritas yang dipilih penghuni tetap ditampilkan sebagai nilai tersimpan dari database.
+- Rekomendasi ML hanya berupa saran di perangkat. Model tidak mengubah kolom `maintenance_reports.priority`, kategori, atau status secara otomatis.
+- Owner tetap menjadi pengambil keputusan dan harus mempertimbangkan foto, kondisi lokasi, dan konteks laporan.
 
 ## Quality and release limitations
 
-Unit tests memeriksa beberapa kalimat representatif dan perilaku input kosong. Itu membuktikan fungsi dasar, bukan akurasi model di dunia nyata.
+Unit tests menguji perilaku pada sejumlah kalimat contoh dan input kosong. Pengujian tersebut membuktikan fungsi dasar pada kasus uji, bukan akurasi model di dunia nyata.
 
-Sebelum menyatakan model akurat atau mengandalkannya untuk keputusan operasional:
-1. Kumpulkan laporan maintenance yang dianonimkan.
-2. Minta label kategori diperiksa manusia.
-3. Pisahkan data train dan test secara stratified; jangan menguji pada contoh yang sama dengan data latih.
-4. Laporkan precision, recall, F1-score per kategori, macro-F1, accuracy, dan confusion matrix.
-5. Tinjau kesalahan klasifikasi dan perbarui dataset secara versioned.
+Jangan menyatakan akurasi produksi dari starter examples. Sebelum model digunakan untuk keputusan operasional:
+1. Kumpulkan laporan maintenance nyata yang telah dianonimkan.
+2. Minta label kategori dan urgensi diperiksa manusia.
+3. Pisahkan data train, validation, dan test secara stratified. Pastikan contoh test tidak ikut menjadi data latih.
+4. Laporkan precision, recall, F1-score per kelas, macro-F1, accuracy, dan confusion matrix.
+5. Tinjau kesalahan model dan perbarui dataset secara versioned.
 
-Jangan menampilkan skor akurasi produksi dari starter examples. Sampai dataset nyata selesai divalidasi, fitur ini adalah rekomendasi bantu untuk owner, bukan pengganti pemeriksaan manusia.
+Sampai dataset nyata tervalidasi, fitur ini merupakan alat bantu triase dan bukan pengganti pemeriksaan manusia.
