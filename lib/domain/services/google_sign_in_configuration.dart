@@ -17,6 +17,14 @@ GoogleSignInFlow googleSignInFlowForPlatform({
   return GoogleSignInFlow.unsupported;
 }
 
+bool shouldResolveProfileImmediatelyAfterGoogleSignIn({
+  required bool isWeb,
+  required TargetPlatform platform,
+}) {
+  return googleSignInFlowForPlatform(isWeb: isWeb, platform: platform) ==
+      GoogleSignInFlow.native;
+}
+
 String? googleSignInConfigurationError({
   required bool isWeb,
   required TargetPlatform platform,
