@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../home/presentation/home_gate_page.dart';
+import '../../../domain/services/google_sign_in_configuration.dart';
 import '../../owner/application/owner_dashboard_provider.dart';
 import '../../owner/application/owner_data_refresh_provider.dart';
 import '../../owner/application/owner_module_providers.dart';
@@ -89,7 +91,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     FocusScope.of(context).unfocus();
     try {
       await ref.read(authControllerProvider.notifier).signInWithGoogle();
-      await _finishAuthenticatedLogin();
+      final shouldResolveProfile = shouldResolveProfileImmediatelyAfterGoogleSignIn(
+        isWeb: kIsWeb,
+        platform: defaultTargetPlatform,
+      );
+      // Supabase OAuth redirects the browser and establishes the session on
+      // the callback load. Do not query the profile before that navigation.
+      if (shouldResolveProfile) await _finishAuthenticatedLogin();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
