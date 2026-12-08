@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../lib/domain/services/maintenance_telegram_notification.dart';
+import 'package:kos_manage_mobile/domain/services/maintenance_telegram_notification.dart';
 
 void main() {
   group('buildMaintenanceStatusTelegramPayload', () {
