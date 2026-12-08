@@ -17,6 +17,7 @@ DECLARE
   v_tenant_id UUID;
   v_report_id UUID;
   v_owner_notification_id UUID;
+  v_submission_notification_id UUID;
   v_tenant_notification_id UUID;
   v_count INTEGER;
   v_denied BOOLEAN;
@@ -102,6 +103,27 @@ BEGIN
 
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'FAIL: expected exactly one Owner notification, got %', v_count;
+  END IF;
+
+  -- The Tenant who submitted the report receives an acknowledgement.
+  SELECT id INTO v_submission_notification_id
+  FROM public.notifications
+  WHERE profile_id = v_tenant_profile_id
+    AND type = 'maintenance_received'
+    AND data ->> 'maintenance_report_id' = v_report_id::text;
+
+  IF v_submission_notification_id IS NULL THEN
+    RAISE EXCEPTION 'FAIL: submitting Tenant did not receive a maintenance acknowledgement';
+  END IF;
+
+  SELECT count(*) INTO v_count
+  FROM public.notifications
+  WHERE profile_id = v_tenant_profile_id
+    AND type = 'maintenance_received'
+    AND data ->> 'maintenance_report_id' = v_report_id::text;
+
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'FAIL: expected exactly one Tenant maintenance acknowledgement, got %', v_count;
   END IF;
 
   -- Tenant must not be able to read the Owner notification.
