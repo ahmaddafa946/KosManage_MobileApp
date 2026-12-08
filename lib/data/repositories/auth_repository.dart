@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../domain/services/google_sign_in_configuration.dart';
 
 abstract interface class AuthRepository {
   Session? get currentSession;
@@ -24,16 +27,25 @@ class SupabaseAuthRepository implements AuthRepository {
 
   static const _googleWebClientId =
       String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
+  static const _googleIosClientId =
+      String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
   static Future<void>? _googleInitialization;
 
   Future<void> _ensureGoogleInitialized() async {
-    if (_googleWebClientId.isEmpty) {
-      throw const AuthException(
-        'GOOGLE_WEB_CLIENT_ID belum dikonfigurasi untuk build ini.',
-      );
+    final configurationError = googleSignInConfigurationError(
+      isWeb: kIsWeb,
+      platform: defaultTargetPlatform,
+      webClientId: _googleWebClientId,
+      iosClientId: _googleIosClientId,
+    );
+    if (configurationError != null) {
+      throw AuthException(configurationError);
     }
 
     _googleInitialization ??= GoogleSignIn.instance.initialize(
+      clientId: defaultTargetPlatform == TargetPlatform.iOS
+          ? _googleIosClientId
+          : null,
       serverClientId: _googleWebClientId,
     );
     await _googleInitialization;
@@ -52,6 +64,27 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> signInWithGoogle() async {
+    final flow = googleSignInFlowForPlatform(
+      isWeb: kIsWeb,
+      platform: defaultTargetPlatform,
+    );
+
+    if (flow == GoogleSignInFlow.supabaseOAuth) {
+      // google_sign_in's authenticate() is not the supported web UI. Use
+      // Supabase OAuth redirect so the provider renders the browser flow.
+      await _client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: Uri.base.origin,
+      );
+      return;
+    }
+
+    if (flow == GoogleSignInFlow.unsupported) {
+      throw const AuthException(
+        'Login Google native hanya didukung pada Android dan iOS.',
+      );
+    }
+
     await _ensureGoogleInitialized();
 
     final googleUser = await GoogleSignIn.instance.authenticate();
