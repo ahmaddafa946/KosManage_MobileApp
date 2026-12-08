@@ -110,6 +110,22 @@ atau target Android:
 
 Publishable key memang digunakan pada aplikasi client. Jangan pernah memasukkan service-role key, bot token, webhook secret, atau secret server-side ke aplikasi mobile.
 
+## Google Sign-In (Owner Mobile)
+
+Login Google pada aplikasi Mobile menggunakan `google_sign_in` dan Supabase Auth `signInWithIdToken`. Aplikasi tetap khusus Owner; akun Tenant akan ditolak setelah profil diverifikasi.
+
+Konfigurasi eksternal yang wajib disiapkan sebelum login Google dapat dipakai:
+
+1. Di Google Cloud Console, buat OAuth Client ID untuk **Web application** dan **Android**. Untuk Android, gunakan package/application ID dari Android Gradle project hasil generate serta SHA-1 dari sertifikat yang menandatangani APK yang akan dipasang.
+2. Aktifkan provider Google pada Supabase Dashboard → Authentication → Sign In / Providers → Google. Masukkan Web Client ID dan Client Secret dari Google Cloud. Authorized redirect URI pada Google Cloud adalah callback Supabase: `https://dwtczpljhjdqtpfhdmte.supabase.co/auth/v1/callback`.
+3. Tambahkan Web Client ID sebagai GitHub Actions repository variable bernama `GOOGLE_WEB_CLIENT_ID`. Workflow Android meneruskannya sebagai Dart define. Untuk menjalankan lokal, berikan nilai yang sama saat build/run:
+
+       flutter run -d <device-id> --dart-define="GOOGLE_WEB_CLIENT_ID=<web-client-id>"
+
+Web Client ID bukan Client Secret. Jangan memasukkan Google Client Secret ke APK, source code, GitHub Actions variable, atau chat; simpan hanya pada konfigurasi Google provider di Supabase. APK tetap dapat dibangun tanpa variabel tersebut, tetapi tombol Google akan menampilkan pesan konfigurasi saat ditekan.
+
+Untuk aplikasi Web, login Google menggunakan Supabase OAuth redirect dan memerlukan provider Google yang sama serta URL redirect Web pada Supabase Auth URL Configuration.
+
 ## Tests
 
     flutter pub get
