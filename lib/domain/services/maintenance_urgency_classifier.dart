@@ -18,41 +18,131 @@ const maintenanceUrgencyValues = <String>['high', 'medium', 'low'];
 
 const maintenanceUrgencyTrainingExamples = <MaintenanceUrgencyExample>[
   // High: immediate safety risk or damage that can spread quickly.
-  MaintenanceUrgencyExample('high', 'stop kontak mengeluarkan percikan api dan bau terbakar kabel panas berisiko korsleting'),
-  MaintenanceUrgencyExample('high', 'kabel listrik terkelupas muncul percikan api dan dapat menyetrum penghuni'),
-  MaintenanceUrgencyExample('high', 'panel listrik mengeluarkan asap dan bau hangus dari sumber listrik'),
-  MaintenanceUrgencyExample('high', 'terjadi korsleting listrik dan percikan api dari stop kontak kamar'),
-  MaintenanceUrgencyExample('high', 'pipa utama pecah air deras membanjiri kamar dan area bersama'),
-  MaintenanceUrgencyExample('high', 'saluran pipa besar pecah air meluap dan merendam lantai beberapa kamar'),
-  MaintenanceUrgencyExample('high', 'plafon ambruk material jatuh dan membahayakan penghuni kamar'),
-  MaintenanceUrgencyExample('high', 'toilet meluap air kotor membanjiri kamar mandi dan area kamar'),
-  MaintenanceUrgencyExample('high', 'kabel terbakar dan asap keluar dari instalasi listrik kamar'),
-  MaintenanceUrgencyExample('high', 'lantai kamar tergenang akibat kebocoran besar dari pipa utama'),
+  MaintenanceUrgencyExample(
+    'high',
+    'stop kontak mengeluarkan percikan api dan bau terbakar kabel panas berisiko korsleting',
+  ),
+  MaintenanceUrgencyExample(
+    'high',
+    'kabel listrik terkelupas muncul percikan api dan dapat menyetrum penghuni',
+  ),
+  MaintenanceUrgencyExample(
+    'high',
+    'panel listrik mengeluarkan asap dan bau hangus dari sumber listrik',
+  ),
+  MaintenanceUrgencyExample(
+    'high',
+    'terjadi korsleting listrik dan percikan api dari stop kontak kamar',
+  ),
+  MaintenanceUrgencyExample(
+    'high',
+    'pipa utama pecah air deras membanjiri kamar dan area bersama',
+  ),
+  MaintenanceUrgencyExample(
+    'high',
+    'saluran pipa besar pecah air meluap dan merendam lantai beberapa kamar',
+  ),
+  MaintenanceUrgencyExample(
+    'high',
+    'plafon ambruk material jatuh dan membahayakan penghuni kamar',
+  ),
+  MaintenanceUrgencyExample(
+    'high',
+    'toilet meluap air kotor membanjiri kamar mandi dan area kamar',
+  ),
+  MaintenanceUrgencyExample(
+    'high',
+    'kabel terbakar dan asap keluar dari instalasi listrik kamar',
+  ),
+  MaintenanceUrgencyExample(
+    'high',
+    'lantai kamar tergenang akibat kebocoran besar dari pipa utama',
+  ),
 
   // Medium: affects normal use and should be addressed soon, without an
   // explicit immediate safety or spreading-damage signal in the description.
-  MaintenanceUrgencyExample('medium', 'toilet mampet sehingga kamar mandi tidak dapat digunakan'),
-  MaintenanceUrgencyExample('medium', 'ac bocor meneteskan air ke lantai kamar saat pendingin menyala'),
-  MaintenanceUrgencyExample('medium', 'lampu kamar mati dan ruangan menjadi gelap pada malam hari'),
-  MaintenanceUrgencyExample('medium', 'keran bocor terus menetes tetapi belum menyebabkan genangan air'),
-  MaintenanceUrgencyExample('medium', 'shower rusak dan air tidak keluar dari kamar mandi'),
-  MaintenanceUrgencyExample('medium', 'wifi kos mati total sehingga penghuni tidak dapat mengakses internet'),
-  MaintenanceUrgencyExample('medium', 'pintu kamar macet dan sulit dibuka atau ditutup dengan normal'),
-  MaintenanceUrgencyExample('medium', 'saluran pembuangan tersumbat dan air menggenang di kamar mandi'),
-  MaintenanceUrgencyExample('medium', 'jendela kamar macet dan tidak dapat dibuka untuk sirkulasi udara'),
-  MaintenanceUrgencyExample('medium', 'ac tidak dingin dan udara kamar tetap panas meski menyala'),
+  MaintenanceUrgencyExample(
+    'medium',
+    'toilet mampet sehingga kamar mandi tidak dapat digunakan',
+  ),
+  MaintenanceUrgencyExample(
+    'medium',
+    'ac bocor meneteskan air ke lantai kamar saat pendingin menyala',
+  ),
+  MaintenanceUrgencyExample(
+    'medium',
+    'lampu kamar mati dan ruangan menjadi gelap pada malam hari',
+  ),
+  MaintenanceUrgencyExample(
+    'medium',
+    'keran bocor terus menetes tetapi belum menyebabkan genangan air',
+  ),
+  MaintenanceUrgencyExample(
+    'medium',
+    'shower rusak dan air tidak keluar dari kamar mandi',
+  ),
+  MaintenanceUrgencyExample(
+    'medium',
+    'wifi kos mati total sehingga penghuni tidak dapat mengakses internet',
+  ),
+  MaintenanceUrgencyExample(
+    'medium',
+    'pintu kamar macet dan sulit dibuka atau ditutup dengan normal',
+  ),
+  MaintenanceUrgencyExample(
+    'medium',
+    'saluran pembuangan tersumbat dan air menggenang di kamar mandi',
+  ),
+  MaintenanceUrgencyExample(
+    'medium',
+    'jendela kamar macet dan tidak dapat dibuka untuk sirkulasi udara',
+  ),
+  MaintenanceUrgencyExample(
+    'medium',
+    'ac tidak dingin dan udara kamar tetap panas meski menyala',
+  ),
 
   // Low: cosmetic or minor issues that do not prevent safe use of the room.
-  MaintenanceUrgencyExample('low', 'cat dinding mengelupas sedikit dan hanya terdapat noda kecil'),
-  MaintenanceUrgencyExample('low', 'cat dinding pudar pada bagian kecil tetapi kamar tetap aman digunakan'),
-  MaintenanceUrgencyExample('low', 'pegangan lemari longgar namun lemari masih dapat digunakan'),
-  MaintenanceUrgencyExample('low', 'meja memiliki goresan kecil pada permukaan tanpa kerusakan fungsi'),
-  MaintenanceUrgencyExample('low', 'remote ac tidak berfungsi karena baterai habis dan perlu diganti'),
-  MaintenanceUrgencyExample('low', 'tirai jendela sedikit lepas dari pengait tetapi masih dapat digunakan'),
-  MaintenanceUrgencyExample('low', 'wifi lambat sesaat namun koneksi kembali normal setelah beberapa menit'),
-  MaintenanceUrgencyExample('low', 'furnitur memiliki lecet kecil pada permukaan dan tidak mengganggu fungsi'),
-  MaintenanceUrgencyExample('low', 'cat plafon bernoda ringan tanpa kebocoran atau kerusakan struktur'),
-  MaintenanceUrgencyExample('low', 'gagang laci terasa longgar tetapi masih dapat dibuka dan ditutup'),
+  MaintenanceUrgencyExample(
+    'low',
+    'cat dinding mengelupas sedikit dan hanya terdapat noda kecil',
+  ),
+  MaintenanceUrgencyExample(
+    'low',
+    'cat dinding pudar pada bagian kecil tetapi kamar tetap aman digunakan',
+  ),
+  MaintenanceUrgencyExample(
+    'low',
+    'pegangan lemari longgar namun lemari masih dapat digunakan',
+  ),
+  MaintenanceUrgencyExample(
+    'low',
+    'meja memiliki goresan kecil pada permukaan tanpa kerusakan fungsi',
+  ),
+  MaintenanceUrgencyExample(
+    'low',
+    'remote ac tidak berfungsi karena baterai habis dan perlu diganti',
+  ),
+  MaintenanceUrgencyExample(
+    'low',
+    'tirai jendela sedikit lepas dari pengait tetapi masih dapat digunakan',
+  ),
+  MaintenanceUrgencyExample(
+    'low',
+    'wifi lambat sesaat namun koneksi kembali normal setelah beberapa menit',
+  ),
+  MaintenanceUrgencyExample(
+    'low',
+    'furnitur memiliki lecet kecil pada permukaan dan tidak mengganggu fungsi',
+  ),
+  MaintenanceUrgencyExample(
+    'low',
+    'cat plafon bernoda ringan tanpa kebocoran atau kerusakan struktur',
+  ),
+  MaintenanceUrgencyExample(
+    'low',
+    'gagang laci terasa longgar tetapi masih dapat dibuka dan ditutup',
+  ),
 ];
 
 /// Runs two independent text classifiers to recommend maintenance urgency.
