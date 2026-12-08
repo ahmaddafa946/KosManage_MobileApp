@@ -11,6 +11,7 @@ import '../features/auth/presentation/registration_page.dart';
 import '../features/home/presentation/home_gate_page.dart';
 import '../features/settings/presentation/settings_page.dart';
 import '../features/settings/presentation/telegram_notifications_page.dart';
+import '../features/shared/presentation/notification_center_page.dart';
 
 class GoRouterRefreshStream extends ChangeNotifier {
   GoRouterRefreshStream(Stream<dynamic> stream) {
@@ -44,6 +45,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsPage(),
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (context, state) => const NotificationCenterPage(),
       ),
       GoRoute(
         path: '/profile',
