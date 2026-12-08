@@ -10,7 +10,11 @@ abstract interface class OwnerReportsRepository {
     String status = 'all',
   });
 
-  Future<void> updateMaintenanceStatus(String reportId, String status);
+  Future<void> updateMaintenanceStatus(
+    String reportId,
+    String status, {
+    String? previousStatus,
+  });
 
   Future<void> updateMaintenanceCategory(String reportId, String category);
 
@@ -97,7 +101,11 @@ class SupabaseOwnerReportsRepository implements OwnerReportsRepository {
   }
 
   @override
-  Future<void> updateMaintenanceStatus(String reportId, String status) async {
+  Future<void> updateMaintenanceStatus(
+    String reportId,
+    String status, {
+    String? previousStatus,
+  }) async {
     final updated = await _client
         .from('maintenance_reports')
         .update({'status': status})
@@ -114,6 +122,8 @@ class SupabaseOwnerReportsRepository implements OwnerReportsRepository {
         : roomValue is List && roomValue.isNotEmpty
             ? roomValue.first as Map<String, dynamic>
             : null;
+
+    if (previousStatus == status) return;
 
     // Telegram is a best-effort side effect. Do not turn a successful status
     // update into a failed maintenance action when the bot is unavailable.
