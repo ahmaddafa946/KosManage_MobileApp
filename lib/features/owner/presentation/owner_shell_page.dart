@@ -77,7 +77,7 @@ class _OwnerShellPageState extends State<OwnerShellPage> {
     if (oldWidget.profile.id != widget.profile.id) {
       _index = 0;
     } else if (oldWidget.initialTab != widget.initialTab) {
-      _index = widget.initialTab.clamp(0, 4);
+      _index = widget.initialTab.clamp(0, 4).toInt();
     }
   }
 
