@@ -117,6 +117,21 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         text.contains('email not confirmed')) {
       return 'Email atau kata sandi tidak valid.';
     }
+    if (text.contains('cancel') ||
+        text.contains('interrupted') ||
+        text.contains('access_denied')) {
+      return 'Proses masuk dengan Google dibatalkan.';
+    }
+    if (text.contains('unsupported provider') ||
+        text.contains('provider is not enabled')) {
+      return 'Login Google belum diaktifkan pada server Supabase.';
+    }
+    if (text.contains('id token') || text.contains('invalid token')) {
+      return 'Token autentikasi Google tidak valid. Silakan coba lagi.';
+    }
+    if (text.contains('profile') || text.contains('profil')) {
+      return 'Profil akun tidak ditemukan atau tidak valid.';
+    }
     if (text.contains('google_web_client_id')) {
       return 'Login Google belum dikonfigurasi untuk build ini.';
     }

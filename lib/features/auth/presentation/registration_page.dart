@@ -1,9 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_theme.dart';
+import '../../../domain/services/google_sign_in_configuration.dart';
+import '../../home/presentation/home_gate_page.dart';
+import '../../owner/application/owner_dashboard_provider.dart';
+import '../../owner/application/owner_data_refresh_provider.dart';
+import '../../owner/application/owner_module_providers.dart';
 import '../application/auth_controller.dart';
+import 'login_role.dart';
 
 class RegistrationPage extends ConsumerStatefulWidget {
   const RegistrationPage({super.key});
@@ -62,8 +69,79 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> {
     }
   }
 
+  Future<void> _finishAuthenticatedGoogleSignUp() async {
+    ref
+      ..invalidate(currentProfileProvider)
+      ..invalidate(ownerPropertyProvider)
+      ..invalidate(ownerDashboardProvider)
+      ..invalidate(ownerPendingCashTransactionsProvider)
+      ..invalidate(ownerDataRefreshProvider);
+
+    final freshProfile = await ref.read(currentProfileProvider.future);
+    final roleMessage = ownerOnlyLoginMessage(
+      actualRole: freshProfile.role.name,
+    );
+    if (roleMessage != null) {
+      await ref.read(authControllerProvider.notifier).signOut();
+      ref.invalidate(currentProfileProvider);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(roleMessage),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    context.go('/home');
+  }
+
+  Future<void> _signUpWithGoogle() async {
+    FocusScope.of(context).unfocus();
+    try {
+      await ref.read(authControllerProvider.notifier).signInWithGoogle();
+      final shouldResolveProfile =
+          shouldResolveProfileImmediatelyAfterGoogleSignIn(
+        isWeb: kIsWeb,
+        platform: defaultTargetPlatform,
+      );
+      if (shouldResolveProfile) {
+        await _finishAuthenticatedGoogleSignUp();
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_registrationErrorMessage(error)),
+          backgroundColor: Theme.of(context).colorScheme.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   String _registrationErrorMessage(Object error) {
     final text = error.toString().toLowerCase();
+    if (text.contains('cancel') ||
+        text.contains('interrupted') ||
+        text.contains('access_denied')) {
+      return 'Pendaftaran dengan Google dibatalkan.';
+    }
+    if (text.contains('unsupported provider') ||
+        text.contains('provider is not enabled')) {
+      return 'Daftar dengan Google belum diaktifkan pada server Supabase.';
+    }
+    if (text.contains('id token') || text.contains('invalid token')) {
+      return 'Token autentikasi Google tidak valid. Silakan coba lagi.';
+    }
+    if (text.contains('google_web_client_id')) {
+      return 'Daftar dengan Google belum dikonfigurasi untuk build ini.';
+    }
+    if (text.contains('profile') || text.contains('profil')) {
+      return 'Profil akun tidak ditemukan atau tidak valid.';
+    }
     if (text.contains('already registered') ||
         text.contains('user already exists') ||
         text.contains('already been registered')) {
@@ -249,6 +327,16 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> {
                                 ),
                               )
                             : const Text('Buat Akun'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 52,
+                      child: OutlinedButton.icon(
+                        key: const Key('register-google'),
+                        onPressed: isLoading ? null : _signUpWithGoogle,
+                        icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
+                        label: const Text('Daftar dengan Google'),
                       ),
                     ),
                     const SizedBox(height: 12),
