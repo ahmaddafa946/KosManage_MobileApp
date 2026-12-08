@@ -33,6 +33,26 @@ void main() {
     });
   });
 
+  test('does not resolve an app profile before a browser OAuth redirect returns', () {
+    expect(
+      shouldResolveProfileImmediatelyAfterGoogleSignIn(
+        isWeb: true,
+        platform: TargetPlatform.linux,
+      ),
+      isFalse,
+    );
+  });
+
+  test('resolves the profile after native Android sign-in returns', () {
+    expect(
+      shouldResolveProfileImmediatelyAfterGoogleSignIn(
+        isWeb: false,
+        platform: TargetPlatform.android,
+      ),
+      isTrue,
+    );
+  });
+
   group('googleSignInConfigurationError', () {
     test('does not require native client IDs for web OAuth', () {
       expect(
