@@ -111,9 +111,18 @@ class HomeGatePage extends ConsumerWidget {
       data: (userProfile) {
         switch (userProfile.role) {
           case AppRole.owner:
+            final requestedTab = GoRouterState.of(context).uri.queryParameters['tab'];
+            final initialTab = switch (requestedTab) {
+              'rooms' => 1,
+              'tenants' => 2,
+              'payments' => 3,
+              'reports' => 4,
+              _ => 0,
+            };
             return OwnerShellPage(
               key: ValueKey('owner-shell-${userProfile.id}'),
               profile: userProfile,
+              initialTab: initialTab,
             );
           case AppRole.tenant:
             return _OwnerOnlyAccountNotice(
