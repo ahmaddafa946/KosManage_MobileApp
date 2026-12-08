@@ -9,3 +9,14 @@ String notificationDestination(String type) {
   }
   return '/home';
 }
+
+/// Returns the canonical route for an Owner bottom-navigation destination.
+/// Keeping the route in sync with the selected tab lets repeated notification
+/// deep links select the same destination reliably.
+String ownerTabLocation(int index) => switch (index) {
+      1 => '/home?tab=rooms',
+      2 => '/home?tab=tenants',
+      3 => '/home?tab=payments',
+      4 => '/home?tab=reports',
+      _ => '/home',
+    };
