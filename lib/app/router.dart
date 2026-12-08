@@ -41,7 +41,18 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       GoRoute(path: '/register', builder: (context, state) => const RegistrationPage()),
-      GoRoute(path: '/home', builder: (context, state) => const HomeGatePage()),
+      GoRoute(
+        path: '/home',
+        builder: (context, state) => HomeGatePage(
+          initialTab: switch (state.uri.queryParameters['tab']) {
+            'rooms' => 1,
+            'tenants' => 2,
+            'payments' => 3,
+            'reports' => 4,
+            _ => 0,
+          },
+        ),
+      ),
       GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsPage(),
