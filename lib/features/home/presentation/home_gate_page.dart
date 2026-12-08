@@ -66,7 +66,9 @@ String profileErrorMessage(Object error) {
 }
 
 class HomeGatePage extends ConsumerWidget {
-  const HomeGatePage({super.key});
+  const HomeGatePage({super.key, this.initialTab = 0});
+
+  final int initialTab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -111,14 +113,6 @@ class HomeGatePage extends ConsumerWidget {
       data: (userProfile) {
         switch (userProfile.role) {
           case AppRole.owner:
-            final requestedTab = GoRouterState.of(context).uri.queryParameters['tab'];
-            final initialTab = switch (requestedTab) {
-              'rooms' => 1,
-              'tenants' => 2,
-              'payments' => 3,
-              'reports' => 4,
-              _ => 0,
-            };
             return OwnerShellPage(
               key: ValueKey('owner-shell-${userProfile.id}'),
               profile: userProfile,
