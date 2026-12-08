@@ -1,8 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain/models/owner_management.dart';
-import '../../domain/services/owner_report_calculator.dart';
 import '../../domain/services/maintenance_telegram_notification.dart';
+import '../../domain/services/owner_report_calculator.dart';
 
 abstract interface class OwnerReportsRepository {
   Future<List<OwnerMaintenanceReport>> getMaintenanceReports(
