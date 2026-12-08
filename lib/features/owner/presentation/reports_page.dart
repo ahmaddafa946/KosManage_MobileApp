@@ -6,6 +6,7 @@ import '../../../domain/models/owner_management.dart';
 import '../../../domain/services/owner_display.dart';
 import '../../../domain/services/maintenance_naive_bayes.dart';
 import '../../../domain/services/maintenance_svm.dart';
+import '../../../domain/services/maintenance_urgency_classifier.dart';
 import '../../shared/presentation/app_ui.dart';
 import '../application/owner_module_providers.dart';
 import '../application/owner_data_refresh_provider.dart';
@@ -772,6 +773,11 @@ class _MaintenanceCard extends StatelessWidget {
       title: report.title,
       description: report.description,
     );
+    const urgencyClassifier = MaintenanceUrgencyClassifier();
+    final urgencyAssessment = urgencyClassifier.predict(
+      title: report.title,
+      description: report.description,
+    );
     final bothInformative =
         !naivePrediction.needsReview && !svmPrediction.needsReview;
     final modelsAgree =
@@ -856,6 +862,45 @@ class _MaintenanceCard extends StatelessWidget {
               style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
+            Text(
+              'Rekomendasi urgensi laporan',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                Chip(
+                  avatar: const Icon(Icons.auto_awesome, size: 15),
+                  label: Text(
+                    'Naive Bayes: ${maintenanceUrgencyLabel(urgencyAssessment.naiveBayesUrgency)}',
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  labelStyle: const TextStyle(fontSize: 11),
+                ),
+                Chip(
+                  avatar: const Icon(Icons.analytics_outlined, size: 15),
+                  label: Text(
+                    'SVM: ${maintenanceUrgencyLabel(urgencyAssessment.svmUrgency)}',
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  labelStyle: const TextStyle(fontSize: 11),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              urgencyAssessment.needsReview
+                  ? 'Hasil urgensi belum cukup kuat atau kedua model berbeda. Periksa kondisi laporan secara manual.'
+                  : 'Kedua model sepakat: urgensi ${maintenanceUrgencyLabel(urgencyAssessment.recommendedUrgency).toLowerCase()}. Gunakan sebagai panduan triase, bukan keputusan otomatis.',
+              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: currentCategory,
               isExpanded: true,
@@ -892,7 +937,7 @@ class _MaintenanceCard extends StatelessWidget {
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
-                    'Prioritas ${maintenancePriorityLabel(report.priority)}',
+                    'Prioritas dari penghuni: ${maintenancePriorityLabel(report.priority)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
