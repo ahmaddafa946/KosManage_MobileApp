@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../data/repositories/notification_repository.dart';
 import '../../../domain/models/payment_notification.dart';
 import '../../../domain/services/notification_navigation.dart';
 import '../application/notification_providers.dart';
@@ -47,6 +46,7 @@ class NotificationCenterPage extends ConsumerWidget {
           .read(notificationRepositoryProvider)
           .markAsRead(notification.id);
       ref.invalidate(notificationsProvider);
+      ref.invalidate(unreadNotificationCountProvider);
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -65,6 +65,8 @@ class NotificationCenterPage extends ConsumerWidget {
         await ref
             .read(notificationRepositoryProvider)
             .markAsRead(notification.id);
+        ref.invalidate(notificationsProvider);
+        ref.invalidate(unreadNotificationCountProvider);
       } catch (_) {
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -121,7 +123,7 @@ class NotificationCenterPage extends ConsumerWidget {
       ),
       body: notificationsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => AppErrorState(
+        error: (_, _) => AppErrorState(
           message: 'Notifikasi belum dapat dimuat. Periksa koneksi internet.',
           onRetry: () => ref.invalidate(notificationsProvider),
         ),
