@@ -77,6 +77,8 @@ final unreadNotificationCountProvider = StreamProvider.autoDispose<int>((ref) {
     ),
     callback: (_) => unawaited(refreshCount()),
   );
+  // Load the badge count even if the Realtime handshake is unavailable.
+  unawaited(refreshCount());
   channel.subscribe((status, [error]) {
     if (status == RealtimeSubscribeStatus.subscribed) {
       unawaited(refreshCount());
