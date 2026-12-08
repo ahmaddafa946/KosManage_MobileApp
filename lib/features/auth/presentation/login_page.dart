@@ -112,6 +112,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     if (text.contains('google_web_client_id')) {
       return 'Login Google belum dikonfigurasi untuk build ini.';
     }
+    if (text.contains('google_ios_client_id')) {
+      return 'Login Google iOS belum dikonfigurasi untuk build ini.';
+    }
+    if (text.contains('hanya didukung pada android dan ios')) {
+      return 'Login Google hanya tersedia pada Android dan iOS.';
+    }
     if (text.contains('network') ||
         text.contains('socket') ||
         text.contains('timeout') ||
