@@ -7,7 +7,7 @@ Single Source of Truth (SSOT) governance untuk SQL migrations, Supabase CLI comp
 - **Canonical Repository:** `KosManage_MobileApp/supabase/`
   - `supabase/config.toml` — konfigurasi lokal & JWT verification per Edge Function (`project_id = "default"`, tidak terhubung ke remote)
   - `supabase/functions/` — seluruh 8 Supabase Edge Functions & `_shared/`
-  - `supabase/migrations/` — katalog aktif **28 migration SQL** (seluruhnya 14-digit unik, 0 duplikasi)
+  - `supabase/migrations/` — katalog aktif **26 migration SQL yang terlacak di repository** (seluruhnya 14-digit unik, 0 duplikasi)
   - `supabase/tests/` — suite uji keamanan SQL (`database_security_and_settlement_test.sql`)
 - **Repository Web (`KosManage/supabase/migrations/`):** File migration lama tetap dipertahankan di repo Web agar static test Web (`rlsIsolation.test.ts`, `securityHardening.test.ts`, `storagePolicies.test.ts`) tetap lulus, namun seluruh migration baru hanya ditambahkan di canonical `KosManage_MobileApp/supabase/migrations/`.
 - **`supabase/migrations_proposed/` (5 file):** Arsip proposal desain lama — **bukan** bagian dari katalog aktif dan tidak dipromosikan otomatis.
@@ -31,7 +31,7 @@ Pada Phase 9, pengujian empiris dengan **Supabase CLI v2.121.0** membuktikan bah
 > **PERINGATAN PRODUCTION & REMOTE HISTORY:**
 > Rename 6 file di atas **BELUM BOLEH diterapkan langsung ke production** atau database remote yang sudah memiliki histori 8-digit di `supabase_migrations.schema_migrations` tanpa audit read-only terlebih dahulu. Backup ke-6 file asli dan governance tersimpan lokal di direktori backup Phase 10.
 
-## 3. Urutan Dependency 28 Migration Aktif (Seluruhnya 14-Digit Unik)
+## 3. Urutan Dependency 26 Migration Aktif yang Terlacak (Seluruhnya 14-Digit Unik)
 
 1. `20260326000000_init_kosmanage.sql` — Schema inti, triggers, RLS dasar
 2. `20260327000000_identity_role_foundation.sql` — Role `owner`/`tenant`, `tenants.profile_id`
@@ -57,15 +57,17 @@ Pada Phase 9, pengujian empiris dengan **Supabase CLI v2.121.0** membuktikan bah
 22. `20261203120000_atomic_payment_settlement_and_renewal_idempotency.sql` — `UNIQUE(payment_id)` pada `rental_renewals` + `tenant_app_opt_in` + `settle_payment_transaction()`
 23. `20261203130000_reconcile_profile_role_guard_triggers.sql` — Cabut trigger legacy `prevent_role_escalation`, pertahankan `profiles_guard_role_change`
 24. `20261203140000_grant_table_privileges_for_roles.sql` — Grant privilege tabel per role untuk akses terkontrol.
-25. `20261204142917_monthly_property_billing_batch.sql` — Pembuatan tagihan bulanan per properti.
-26. `20261204144218_monthly_billing_no_automatic_lease_renewal.sql` — Hardening billing agar penerbitan tagihan tidak otomatis memperpanjang sewa.
-27. `20261207150000_remove_whatsapp_and_add_telegram.sql` — Penghapusan objek WhatsApp lama dan fondasi integrasi Telegram.
-28. `20261209090000_notification_center_maintenance_events.sql` — Notifikasi in-app maintenance untuk Owner/Tenant dan publikasi Realtime.
+25. `20261207150000_remove_whatsapp_and_add_telegram.sql` — Penghapusan objek WhatsApp lama dan fondasi integrasi Telegram.
+26. `20261209090000_notification_center_maintenance_events.sql` — Notifikasi in-app maintenance untuk Owner/Tenant dan publikasi Realtime.
 
-## 4. Perbedaan Migration History Lokal vs Remote
+## 4. Perbedaan Migration Catalog vs Remote History
 
-- **Lokal (Fresh Supabase CLI stack):** Seluruh 23 version ID 14-digit tercatat bersih di `supabase_migrations.schema_migrations`.
-- **Remote Existing (Staging/Production):** Mungkin masih mencatat version 8-digit lama (`20261005`, `20261007`, `20261008`, `20261129`) atau belum mencatat sebagian migration. Selalu jalankan audit read-only `SELECT version, name FROM supabase_migrations.schema_migrations ORDER BY version;` sebelum menjalankan `supabase db push` pada database existing.
+- **Repository canonical:** Saat ini ada 26 file SQL di `supabase/migrations/`; hanya file-file yang terdaftar pada Bagian 3 yang merupakan katalog source yang dapat direview dan direplikasi dari repository.
+- **KosManage-Staging:** Audit read-only pada `supabase_migrations.schema_migrations` menunjukkan 28 versi telah diterapkan. Dua entry remote berikut belum memiliki file SQL yang cocok di katalog canonical:
+  - `20261204142917 / monthly_property_billing_batch`
+  - `20261204144218 / monthly_billing_no_automatic_lease_renewal`
+- **Tindakan atas dua entry remote-only:** Pertahankan history Staging apa adanya. Jangan membuat ulang isi SQL berdasarkan tebakan dan jangan menambahkan placeholder ke katalog. Pulihkan sumber migration asli dari arsip/backup proyek sebelum menjadikannya source yang dapat direplikasi. Sampai sumber asli ditemukan, dokumentasikan keduanya sebagai migration history remote yang belum terlacak.
+- Audit juga harus memperhatikan version 8-digit legacy (`20261005`, `20261007`, `20261008`, `20261129`) pada project existing. Selalu jalankan query read-only `SELECT version, name FROM supabase_migrations.schema_migrations ORDER BY version;` sebelum `supabase db push` pada database existing.
 
 ## 5. Staging Readiness Checklist
 
