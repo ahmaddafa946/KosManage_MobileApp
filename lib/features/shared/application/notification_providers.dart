@@ -65,23 +65,28 @@ final unreadNotificationCountProvider = StreamProvider.autoDispose<int>((ref) {
     }
   }
 
-  final channel = client
-      .channel('notification-unread:$uid')
-      .on(
-        'postgres_changes',
-        {
-          'event': '*',
-          'schema': 'public',
-          'table': 'notifications',
-          'filter': 'profile_id=eq.$uid',
-        },
-        (_) => unawaited(refreshCount()),
-      )
-      .subscribe((status) {
-        if (status == 'SUBSCRIBED') {
-          unawaited(refreshCount());
-        }
-      });
+  final channel = client.channel('notification-unread:$uid');
+  channel.onPostgresChanges(
+    event: PostgresChangeEvent.all,
+    schema: 'public',
+    table: 'notifications',
+    filter: PostgresChangeFilter(
+      type: PostgresChangeFilterType.eq,
+      column: 'profile_id',
+      value: uid,
+    ),
+    callback: (_) => unawaited(refreshCount()),
+  );
+  channel.subscribe((status, [error]) {
+    if (status == RealtimeSubscribeStatus.subscribed) {
+      unawaited(refreshCount());
+    } else if (status == RealtimeSubscribeStatus.channelError ||
+        status == RealtimeSubscribeStatus.timedOut) {
+      if (!disposed) {
+        controller.addError(StateError('Pembaruan jumlah notifikasi terputus.'));
+      }
+    }
+  });
 
   ref.onDispose(() {
     disposed = true;
