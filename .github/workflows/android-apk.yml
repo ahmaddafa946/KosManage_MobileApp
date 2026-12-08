@@ -19,24 +19,9 @@ jobs:
     name: Build release APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
-
-      - name: Validate Supabase configuration
-        shell: bash
-        run: |
-          if [ -z "$SUPABASE_URL" ]; then
-            echo "::error::Repository variable SUPABASE_URL belum diatur. Buka Settings > Secrets and variables > Actions > Variables."
-            exit 1
-          fi
-          if [ -z "$SUPABASE_ANON_KEY" ]; then
-            echo "::error::Repository secret SUPABASE_ANON_KEY belum diatur. Buka Settings > Secrets and variables > Actions > Secrets."
-            exit 1
-          fi
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -70,10 +55,7 @@ jobs:
         run: flutter test
 
       - name: Build release APK
-        run: >-
-          flutter build apk --release
-          --dart-define=SUPABASE_URL="$SUPABASE_URL"
-          --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+        run: flutter build apk --release
 
       - name: Rename APK
         run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/KosManage.apk
