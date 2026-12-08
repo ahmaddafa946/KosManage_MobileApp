@@ -15,7 +15,7 @@ Repository ini sekarang memiliki:
 - GoRouter routing
 - Supabase Auth + profile/role routing
 - owner-only navigation shell; tenant workspace is not exposed in mobile
-- konfigurasi Supabase via compile-time defines
+- konfigurasi Supabase terkunci ke satu proyek Staging kanonis yang sama dengan KosManage Web
 - unit + widget test foundation
 - GitHub Actions CI
 - struktur untuk Android/iOS/web; application ID Android menggunakan prefix provisional `id.kosmanage` saat platform folders digenerate
@@ -56,7 +56,7 @@ Kode modul tenant lama masih berada di repository, tetapi rute dan aksesnya tida
 - Supabase digunakan sebagai sumber data utama untuk autentikasi dan data aplikasi.
 - Repository terpisah untuk akses data kamar, penghuni, pembayaran, laporan, profil, dan dashboard.
 - State management menggunakan Riverpod dan navigasi menggunakan GoRouter.
-- Konfigurasi URL dan publishable/anon key Supabase melalui compile-time defines.
+- Konfigurasi URL dan publishable key Supabase terpusat pada `lib/core/config/app_config.dart`.
 - Fondasi unit/widget test serta GitHub Actions untuk pemeriksaan dan build.
 - Workflow GitHub Actions disiapkan untuk membangun APK Android.
 
@@ -98,29 +98,17 @@ Buat platform folders dari root repository satu kali:
 
 ## Supabase configuration
 
-Jangan commit secret. Mobile hanya membutuhkan URL Supabase dan publishable/anon key.
+Web dan Mobile sekarang memakai satu backend aktif yang sama: proyek **KosManage-Staging** (`dwtczpljhjdqtpfhdmte`). Konfigurasi URL dan publishable key ditetapkan pada `lib/core/config/app_config.dart`, sehingga nilai `--dart-define` lama atau secret GitHub Actions yang tertinggal tidak akan mengarahkan APK ke database berbeda.
 
-Cara yang direkomendasikan untuk local development adalah --dart-define-from-file.
+Jalankan aplikasi tanpa konfigurasi tambahan:
 
-Salin:
-
-    tool/env/local.json.example
-
-menjadi:
-
-    tool/env/local.json
-
-lalu isi nilai environment lokal.
-
-Jalankan:
-
-    flutter run -d chrome --dart-define-from-file=tool/env/local.json
+    flutter run -d chrome
 
 atau target Android:
 
-    flutter run -d <device-id> --dart-define-from-file=tool/env/local.json
+    flutter run -d <device-id>
 
-Source menggunakan String.fromEnvironment sehingga konfigurasi tidak diperlakukan sebagai asset .env. Publishable/anon key adalah credential client-side; service-role/secret key tidak boleh pernah dimasukkan ke aplikasi mobile.
+Publishable key memang digunakan pada aplikasi client. Jangan pernah memasukkan service-role key, bot token, webhook secret, atau secret server-side ke aplikasi mobile.
 
 ## Tests
 
@@ -176,8 +164,8 @@ Berikutnya implementasi bertahap mengikuti PRD:
 
 ## Android release
 
-    flutter build apk --release --dart-define-from-file=tool/env/local.json
-    flutter build appbundle --release --dart-define-from-file=tool/env/local.json
+    flutter build apk --release
+    flutter build appbundle --release
 
 iOS release membutuhkan macOS/Xcode.
 
@@ -190,9 +178,7 @@ Repository ini tetap menggunakan single source of truth Supabase. Mobile tidak m
 
 Workflow **Build Android APK** otomatis berjalan saat ada push ke branch `main`, dan dapat dijalankan manual dari tab **Actions**. File APK tersedia di bagian **Artifacts** pada hasil workflow.
 
-Sebelum build pertama, atur konfigurasi repository di **Settings → Secrets and variables → Actions**:
-- Tambahkan repository variable `SUPABASE_URL` dengan URL project Supabase.
-- Tambahkan repository secret `SUPABASE_ANON_KEY` dengan publishable/anon key Supabase. Jangan gunakan service-role key.
+Konfigurasi Supabase tidak lagi perlu diatur melalui GitHub Actions Variables/Secrets; APK menggunakan konfigurasi Staging kanonis dari source code.
 
 **Cara download APK:**
 1. Buka tab **Actions** pada repository.
@@ -209,7 +195,7 @@ Setelah workflow build Android berhasil, APK terbaru dapat diunduh langsung mela
 
 **[Download KosManage.apk](https://github.com/ahmaddafa946/KosManage_MobileApp/releases/latest/download/KosManage.apk)**
 
-Tautan ini mengarah ke APK pada GitHub Release terbaru. Build otomatis memerlukan repository variable `SUPABASE_URL` dan repository secret `SUPABASE_ANON_KEY` yang sudah diatur di Settings → Secrets and variables → Actions. Jika tautan belum tersedia, jalankan workflow **Build Android APK** dari tab Actions dan pastikan build berhasil.
+Tautan ini mengarah ke APK pada GitHub Release terbaru. Jika tautan belum tersedia, jalankan workflow **Build Android APK** dari tab Actions dan pastikan build berhasil. APK tersebut terhubung ke proyek Staging kanonis yang sama dengan Web.
 
 
 ### Batasan klasifikasi maintenance
