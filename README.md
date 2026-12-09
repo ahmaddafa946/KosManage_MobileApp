@@ -25,7 +25,7 @@ Repository ini sekarang memiliki:
 Daftar berikut merangkum fitur yang sudah tersedia pada kode aplikasi saat ini. Kelengkapan alur tetap perlu divalidasi melalui pengujian di perangkat dan koneksi Supabase.
 
 ### Autentikasi dan tampilan umum
-- Login dan registrasi email/kata sandi khusus pemilik kos melalui Supabase Auth.
+- Login email/kata sandi untuk Owner dan Tenant melalui Supabase Auth. Pendaftaran mandiri Tenant tersedia melalui Web; Mobile tetap khusus Owner.
 - Akun berperan tenant ditolak dari workspace mobile; tidak ada pilihan login tenant.
 - Pengelolaan sesi dan logout.
 - Navigasi mobile menggunakan bottom navigation.
@@ -110,7 +110,7 @@ atau target Android:
 
 Publishable key memang digunakan pada aplikasi client. Jangan pernah memasukkan service-role key, bot token, webhook secret, atau secret server-side ke aplikasi mobile.
 
-## Google Sign-In (Owner Mobile)
+## Pendaftaran Tenant melalui Web\n\nTenant memilih jenis akun Penghuni pada halaman Daftar Web dan menggunakan alamat email yang sama dengan yang sudah dicatat Owner pada data penghuni aktif. Database membuat profil ber-role `tenant`; setelah email diverifikasi, Edge Function `tenant-account-claim` memeriksa role, status verifikasi, dan kecocokan email lalu menghubungkan `tenants.profile_id` secara server-side. Role tidak diterima sebagai input client, fungsi claim memerlukan JWT dan service-role hanya berada di Edge Function. Jika email belum dicatat, tidak cocok, dipakai pada beberapa data penghuni aktif, atau sudah terhubung ke akun lain, proses ditolak.\n\nMigration canonical: `20261209110000_tenant_self_registration_claim.sql`. Edge Function: `tenant-account-claim` (`verify_jwt = true`).\n\n## Google Sign-In (Owner Mobile)
 
 Login Google pada aplikasi Mobile menggunakan `google_sign_in` dan Supabase Auth `signInWithIdToken`. Aplikasi tetap khusus Owner; akun Tenant akan ditolak setelah profil diverifikasi.
 
