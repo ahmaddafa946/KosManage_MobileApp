@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/export/mobile_excel_exporter.dart';
+import '../../../domain/services/excel_xlsx_builder.dart';
+
 import '../../../domain/models/owner_management.dart';
 import '../../../domain/services/owner_display.dart';
 import '../../../domain/services/rental_duration.dart';
@@ -153,6 +156,39 @@ class _TenantsPageState extends ConsumerState<TenantsPage> {
                             ),
                           ],
                         ),
+                      ),
+                      IconButton(
+                        tooltip: 'Export Excel',
+                        onPressed: () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          try {
+                            final bytes = buildTenantsXlsx(items);
+                            final fileName = buildExcelFileName(
+                              moduleName: 'Penghuni',
+                              propertyName: property.name,
+                            );
+                            final res = await MobileExcelExporter.saveAndShareXlsx(
+                              fileName: fileName,
+                              bytes: bytes,
+                            );
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text('File Excel disimpan: ${res.savedPath}'),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          } catch (err) {
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  err.toString().replaceFirst('Bad state: ', ''),
+                                ),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.file_download_outlined),
                       ),
                       FilledButton.icon(
                         onPressed: () => _openForm(),

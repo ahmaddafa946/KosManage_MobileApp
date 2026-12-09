@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/export/mobile_excel_exporter.dart';
+import '../../../domain/services/excel_xlsx_builder.dart';
+
 import '../../../data/repositories/owner_reports_repository.dart';
 import '../../../domain/models/owner_management.dart';
 import '../../../domain/services/owner_display.dart';
@@ -222,22 +225,75 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
             children: [
-              Text(
-                property.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Kondisi operasional dan ringkasan keuangan kos.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          property.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Kondisi operasional dan ringkasan keuangan kos.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Export Excel Laporan & Keuangan',
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      try {
+                        final reports = await ref
+                            .read(ownerReportsRepositoryProvider)
+                            .getMaintenanceReports(property.id);
+                        final payments = await ref
+                            .read(ownerPaymentsRepositoryProvider)
+                            .getPayments(property.id);
+                        final bytes = buildReportsAndFinanceXlsx(
+                          reports: reports,
+                          payments: payments,
+                        );
+                        final fileName = buildExcelFileName(
+                          moduleName: 'Laporan_Keuangan',
+                          propertyName: property.name,
+                        );
+                        final res = await MobileExcelExporter.saveAndShareXlsx(
+                          fileName: fileName,
+                          bytes: bytes,
+                        );
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text('File Excel disimpan: ${res.savedPath}'),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      } catch (err) {
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              err.toString().replaceFirst('Bad state: ', ''),
+                            ),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.file_download_outlined),
+                  ),
+                ],
               ),
               const SizedBox(height: 14),
               SegmentedButton<int>(

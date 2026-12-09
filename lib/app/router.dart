@@ -9,6 +9,8 @@ import '../core/auth/role_guard.dart';
 import '../features/auth/presentation/login_page.dart';
 import '../features/auth/presentation/registration_page.dart';
 import '../features/home/presentation/home_gate_page.dart';
+import '../features/onboarding/application/onboarding_provider.dart';
+import '../features/onboarding/presentation/onboarding_page.dart';
 import '../features/settings/presentation/settings_page.dart';
 import '../features/settings/presentation/telegram_notifications_page.dart';
 import '../features/shared/presentation/notification_center_page.dart';
@@ -39,6 +41,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: '/home',
     refreshListenable: refreshListenable,
     routes: [
+      GoRoute(
+        path: '/onboarding',
+        builder: (context, state) => const OnboardingPage(),
+      ),
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       GoRoute(path: '/register', builder: (context, state) => const RegistrationPage()),
       GoRoute(
@@ -92,8 +98,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
     redirect: (context, state) {
+      final onboardingCompleted = ref.read(onboardingCompletedProvider);
       final isAuthenticated =
           Supabase.instance.client.auth.currentSession != null;
+      final isOnboardingRoute = state.matchedLocation == '/onboarding';
+
+      if (!onboardingCompleted && !isOnboardingRoute) return '/onboarding';
+      if (onboardingCompleted && isOnboardingRoute) {
+        return isAuthenticated ? '/home' : '/login';
+      }
+      if (isOnboardingRoute) return null;
+
       final isPublicAuthRoute =
           state.matchedLocation == '/login' || state.matchedLocation == '/register';
 

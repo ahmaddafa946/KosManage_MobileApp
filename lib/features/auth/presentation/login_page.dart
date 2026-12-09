@@ -42,21 +42,27 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       ..invalidate(ownerPendingCashTransactionsProvider)
       ..invalidate(ownerDataRefreshProvider);
 
-    final freshProfile = await ref.read(currentProfileProvider.future);
-    final roleMessage = ownerOnlyLoginMessage(
-      actualRole: freshProfile.role.name,
-    );
-    if (roleMessage != null) {
+    try {
+      final freshProfile = await ref.read(currentProfileProvider.future);
+      final roleMessage = ownerOnlyLoginMessage(
+        actualRole: freshProfile.role.name,
+      );
+      if (roleMessage != null) {
+        await ref.read(authControllerProvider.notifier).signOut();
+        ref.invalidate(currentProfileProvider);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(roleMessage),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+    } catch (error) {
       await ref.read(authControllerProvider.notifier).signOut();
       ref.invalidate(currentProfileProvider);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(roleMessage),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
+      rethrow;
     }
 
     if (!mounted) return;
@@ -100,18 +106,49 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       if (shouldResolveProfile) await _finishAuthenticatedLogin();
     } catch (error) {
       if (!mounted) return;
+      final isUnregistered = _isUnregisteredGoogleError(error);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(_loginErrorMessage(error)),
           backgroundColor: Theme.of(context).colorScheme.error,
           behavior: SnackBarBehavior.floating,
+          action: isUnregistered
+              ? SnackBarAction(
+                  label: 'Daftar',
+                  textColor: Colors.white,
+                  onPressed: () => context.push('/register'),
+                )
+              : null,
         ),
       );
     }
   }
 
-  String _loginErrorMessage(Object error) {
+  bool _isUnregisteredGoogleError(Object error) {
     final text = error.toString().toLowerCase();
+    return text.contains('google_account_not_registered') ||
+        text.contains('akun google ini belum terdaftar') ||
+        text.contains('profil pengguna tidak ditemukan') ||
+        text.contains('profile payload tidak lengkap');
+  }
+
+  String _loginErrorMessage(Object error) {
+    if (_isUnregisteredGoogleError(error)) {
+      return 'Akun Google ini belum terdaftar di KosManage. Silakan buat akun terlebih dahulu melalui menu Daftar, lalu masuk kembali menggunakan Google.';
+    }
+    final text = error.toString().toLowerCase();
+    if (text.contains('cancel') ||
+        text.contains('interrupted') ||
+        text.contains('access_denied')) {
+      return 'Proses masuk dengan Google dibatalkan.';
+    }
+    if (text.contains('unsupported provider') ||
+        text.contains('provider is not enabled')) {
+      return 'Login Google belum diaktifkan pada server Supabase.';
+    }
+    if (text.contains('id token') || text.contains('invalid token')) {
+      return 'Token autentikasi Google tidak valid. Silakan coba lagi.';
+    }
     if (text.contains('invalid login') ||
         text.contains('invalid_credentials') ||
         text.contains('email not confirmed')) {
