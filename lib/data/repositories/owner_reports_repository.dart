@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain/models/owner_management.dart';
+import '../../domain/services/maintenance_telegram_notification.dart';
 import '../../domain/services/owner_report_calculator.dart';
 
 abstract interface class OwnerReportsRepository {
@@ -9,7 +10,11 @@ abstract interface class OwnerReportsRepository {
     String status = 'all',
   });
 
-  Future<void> updateMaintenanceStatus(String reportId, String status);
+  Future<void> updateMaintenanceStatus(
+    String reportId,
+    String status, {
+    String? previousStatus,
+  });
 
   Future<void> updateMaintenanceCategory(String reportId, String category);
 
@@ -96,11 +101,49 @@ class SupabaseOwnerReportsRepository implements OwnerReportsRepository {
   }
 
   @override
-  Future<void> updateMaintenanceStatus(String reportId, String status) async {
-    await _client
+  Future<void> updateMaintenanceStatus(
+    String reportId,
+    String status, {
+    String? previousStatus,
+  }) async {
+    final updated = await _client
         .from('maintenance_reports')
         .update({'status': status})
-        .eq('id', reportId);
+        .eq('id', reportId)
+        .select(
+          'id,property_id,tenant_id,room_id,title,status,updated_at,'
+          'room:rooms!maintenance_reports_room_id_fkey(room_number)',
+        )
+        .single();
+
+    final roomValue = updated['room'];
+    final room = roomValue is Map<String, dynamic>
+        ? roomValue
+        : roomValue is List && roomValue.isNotEmpty
+            ? roomValue.first as Map<String, dynamic>
+            : null;
+
+    if (previousStatus == status) return;
+
+    // Telegram is a best-effort side effect. Do not turn a successful status
+    // update into a failed maintenance action when the bot is unavailable.
+    try {
+      await _client.functions.invoke(
+        'telegram-notify',
+        body: buildMaintenanceStatusTelegramPayload(
+          reportId: updated['id'] as String,
+          propertyId: updated['property_id'] as String,
+          tenantId: updated['tenant_id'] as String,
+          title: updated['title'] as String,
+          status: updated['status'] as String,
+          updatedAt: updated['updated_at'] as String,
+          roomNumber: room?['room_number'] as String?,
+        ),
+      );
+    } catch (_) {
+      // The outbox can be inspected/retried independently; settlement and
+      // maintenance status must remain successful even if Telegram fails.
+    }
   }
 
   @override

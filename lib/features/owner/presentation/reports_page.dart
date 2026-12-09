@@ -146,7 +146,11 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
     try {
       await ref
           .read(ownerReportsRepositoryProvider)
-          .updateMaintenanceStatus(report.id, status);
+          .updateMaintenanceStatus(
+            report.id,
+            status,
+            previousStatus: report.status,
+          );
     } catch (error) {
       _showActionError(error);
       return;
