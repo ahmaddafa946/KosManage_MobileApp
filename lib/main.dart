@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
 import 'app/theme/app_theme.dart';
 import 'core/config/app_config.dart';
 import 'core/bootstrap/app_bootstrap.dart';
+import 'features/onboarding/application/onboarding_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,7 +24,19 @@ Future<void> main() async {
     publishableKey: config.supabaseAnonKey,
   );
 
-  runApp(const ProviderScope(child: KosManageApp()));
+  final prefs = await SharedPreferences.getInstance();
+  final onboardingCompleted = prefs.getBool(kOnboardingCompletedKey) ?? false;
+
+  runApp(
+    ProviderScope(
+      overrides: [
+        initialOnboardingCompletedProvider.overrideWithValue(
+          onboardingCompleted,
+        ),
+      ],
+      child: const KosManageApp(),
+    ),
+  );
 }
 
 class ConfigurationMissingApp extends StatelessWidget {
